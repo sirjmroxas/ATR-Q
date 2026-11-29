@@ -4,7 +4,6 @@ import {globalStandings, type StandingsCutoffs} from '../../../lib/global-standi
 export const dynamic='force-dynamic';
 const json=(data:unknown,status=200)=>Response.json(JSON.parse(JSON.stringify(data,(key,value)=>key==='checkInKey'?undefined:value)),{status,headers:{'Cache-Control':'no-store'}});
 const digest=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(b=>b.toString(16).padStart(2,'0')).join('');
-const pinHash=async(pin:string,salt:string)=>{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);const result=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},key,256);return Array.from(new Uint8Array(result)).map(b=>b.toString(16).padStart(2,'0')).join('');};
 function safeEqual(a:string,b:string){if(a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0;}
 type Row={owner:string;id:string;payload:string;revision:number;created_at?:number};
 async function rateLimit(db:D1Database,key:string,limit:number){const now=Date.now();await db.prepare('INSERT INTO login_attempts (id,count,reset_at) VALUES (?,1,?) ON CONFLICT(id) DO UPDATE SET count=CASE WHEN reset_at<? THEN 1 ELSE count+1 END, reset_at=CASE WHEN reset_at<? THEN ? ELSE reset_at END').bind(key,now+15*60000,now,now,now+15*60000).run();const r=await db.prepare('SELECT count FROM login_attempts WHERE id=?').bind(key).first<{count:number}>();return (r?.count||0)<=limit;}
@@ -49,6 +48,10 @@ export async function POST(request:Request){
    const expected=env.ORGANIZER_PIN||'';
    if(!/^\d{4}$/.test(expected)||!/^\d{4}$/.test(body.pin||'')||!safeEqual(String(body.pin),expected))return json({error:'That organizer PIN is incorrect.'},401);
    await db.prepare('DELETE FROM login_attempts WHERE id=?').bind(key).run();return json({token:await issueToken(db)});
+  }
+  if(body.type==='logoutClub'){
+   const token=request.headers.get('authorization')?.replace(/^Bearer /,'')||'';
+   await db.prepare('DELETE FROM admin_tokens WHERE hash=? AND session_id IS NULL').bind(await digest(token)).run();return json({ok:true});
   }
   if(body.type==='create'){
    const token=request.headers.get('authorization')?.replace(/^Bearer /,'')||'';
