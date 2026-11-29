@@ -35,7 +35,7 @@ const numberStyle: CSSProperties = { ...cellStyle, textAlign: 'right', fontVaria
 
 function PlayerName({ name, photo }: { name: string; photo?: string | null }) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
-  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}><span style={{ width: 34, height: 34, flex: '0 0 34px', borderRadius: '50%', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#e8edf5', color: '#0b2e63', fontSize: 11, fontWeight: 800, border: '2px solid #d8deea' }}>{photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}</span><strong style={{ overflowWrap: 'anywhere' }}>{name}</strong></span>;
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0, flex: '0 0 auto' }}><span style={{ width: 34, height: 34, flex: '0 0 34px', borderRadius: '50%', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#e8edf5', color: '#0b2e63', fontSize: 11, fontWeight: 800, border: '2px solid #d8deea' }}>{photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}</span><strong style={{ whiteSpace: 'nowrap', overflowWrap: 'normal' }}>{name}</strong></span>;
 } 
 
 function Rank({ rank }: { rank: number }) {
@@ -147,7 +147,7 @@ export default function LeaderboardsPage() {
                 <table style={tableStyle}>
                   <thead><tr>{['Rank', 'Pair', 'Win %', 'W', 'L', 'Games'].map((label, i) => <th key={label} style={{ ...cellStyle, ...(i > 1 ? { textAlign: 'right' } : {}), color: 'var(--muted, #64748b)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</th>)}</tr></thead>
                   <tbody>{visibleRows(data.dynamicDuos).map(row => <tr key={row.memberIds.join(':')}>
-                    <td style={cellStyle}><Rank rank={row.rank} /></td><td style={cellStyle}><div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 190 }}><PlayerName name={row.names[0]} photo={row.photos?.[0]} /><span style={{ color: 'var(--muted)' }}>+</span><PlayerName name={row.names[1]} photo={row.photos?.[1]} /></div></td>
+                    <td style={cellStyle}><Rank rank={row.rank} /></td><td style={cellStyle}><div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 190, width: 'max-content' }}><PlayerName name={row.names[0]} photo={row.photos?.[0]} /><span style={{ color: 'var(--muted)', flex: '0 0 auto' }}>+</span><PlayerName name={row.names[1]} photo={row.photos?.[1]} /></div></td>
                     <td style={numberStyle}>{(row.winPercentage * 100).toFixed(1)}%</td><td style={numberStyle}>{row.wins}</td><td style={numberStyle}>{row.losses}</td><td style={numberStyle}>{row.games}</td>
                   </tr>)}</tbody>
                 </table>
