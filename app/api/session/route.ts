@@ -53,7 +53,7 @@ async function readGlobalLeaderboards(db:D1Database,row:Row){
  await standingsRoot(db,row);
  const group=await db.prepare('SELECT id,payload FROM sessions WHERE owner=?').bind(row.owner).all<{id:string;payload:string}>();
  const sources=group.results.map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
- const roster=await db.prepare('SELECT id,name,display_name FROM members').all<{id:string;name:string;display_name:string|null}>();
+ const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
  const photos=Object.fromEntries(roster.results.map(member=>[member.id,member.photo||null]));
  return addLeaderboardPhotos(globalLeaderboards(sources,names),photos);

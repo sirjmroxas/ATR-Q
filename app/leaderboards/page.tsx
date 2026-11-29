@@ -33,7 +33,17 @@ const tableStyle: CSSProperties = { width: '100%', borderCollapse: 'collapse', f
 const cellStyle: CSSProperties = { padding: '12px 10px', borderBottom: '1px solid var(--border, #e5e9f0)', textAlign: 'left' };
 const numberStyle: CSSProperties = { ...cellStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 
-function PlayerName({ name, photo }: { name: string; photo?: string | null }) {\n  const initials = name.trim().split(/\\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';\n  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}><span style={{ width: 34, height: 34, flex: '0 0 34px', borderRadius: '50%', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#e8edf5', color: '#0b2e63', fontSize: 11, fontWeight: 800, border: '2px solid #d8deea' }}>{photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}</span><strong style={{ overflowWrap: 'anywhere' }}>{name}</strong></span>;\n}\n\nfunction Rank({ rank }: { rank: number }) {\n  const colors = rank === 1 ? { background: '#fff4cf', color: '#9a6b00', border: '#e5bd4c' } : rank === 2 ? { background: '#f0f2f5', color: '#687384', border: '#c5ccd5' } : rank === 3 ? { background: '#f8e7dc', color: '#98603d', border: '#d9a27e' } : null;\n  return <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, minWidth: 34, padding: '5px 7px', borderRadius: 999, border: `1px solid ${colors?.border || 'transparent'}`, background: colors?.background || 'transparent', color: colors?.color || 'inherit', fontWeight: 800, whiteSpace: 'nowrap' }}>{rank === 1 && <Crown size={13} fill="currentColor" />}#{rank}</span>;\n}\n\nfunction Empty({ title, detail }: { title: string; detail: string }) {
+function PlayerName({ name, photo }: { name: string; photo?: string | null }) {
+  const initials = name.trim().split(/\\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}><span style={{ width: 34, height: 34, flex: '0 0 34px', borderRadius: '50%', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#e8edf5', color: '#0b2e63', fontSize: 11, fontWeight: 800, border: '2px solid #d8deea' }}>{photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}</span><strong style={{ overflowWrap: 'anywhere' }}>{name}</strong></span>;
+} 
+
+function Rank({ rank }: { rank: number }) {
+  const colors = rank === 1 ? { background: '#fff4cf', color: '#9a6b00', border: '#e5bd4c' } : rank === 2 ? { background: '#f0f2f5', color: '#687384', border: '#c5ccd5' } : rank === 3 ? { background: '#f8e7dc', color: '#98603d', border: '#d9a27e' } : null;
+  return <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, minWidth: 34, padding: '5px 7px', borderRadius: 999, border: `1px solid ${colors?.border || 'transparent'}`, background: colors?.background || 'transparent', color: colors?.color || 'inherit', fontWeight: 800, whiteSpace: 'nowrap' }}>{rank === 1 && <Crown size={13} fill="currentColor" />}#{rank}</span>;
+} 
+
+function Empty({ title, detail }: { title: string; detail: string }) {
   return <div style={{ textAlign: 'center', padding: '38px 18px' }}><strong style={{ display: 'block', marginBottom: 7 }}>{title}</strong><span style={{ color: 'var(--muted, #64748b)', fontSize: 14 }}>{detail}</span></div>;
 }
 
@@ -147,7 +157,7 @@ export default function LeaderboardsPage() {
           {((board === 'classic' ? data?.classic.length : board === 'active' ? activity.length : data?.dynamicDuos.length) ?? 0) > 10 && (
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
               <button type="button" style={buttonStyle(false)} onClick={() => setExpanded(value => !value)}>
-                {expanded ? 'Show less' : `Show all ${board === 'classic' ? data?.classic.length : board === 'active' ? activity.length : data?.dynamicDuos.length} players`}
+                {expanded ? 'Show less' : `Show all ${board === 'duos' ? data?.dynamicDuos.length + ' pairs' : (board === 'classic' ? data?.classic.length : activity.length) + ' players'}`}
               </button>
             </div>
           )}
