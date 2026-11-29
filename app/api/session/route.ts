@@ -73,12 +73,13 @@ export async function POST(request:Request){
     const root=await standingsRoot(db,previous);owner=previous.owner;rootId=root.id;
    }
    if(!await rateLimit(db,'create:'+await digest(ip),10))return json({error:'Too many sessions created. Please try again in 15 minutes.'},429);
-   let s=body.withDemo?demoSession():emptySession();if(body.branding)s=applyAction(s,{...body.branding,type:'settings',title:body.title});if(body.matching){const m=body.matching;s=applyAction(s,{type:'queueSettings',queueMode:'atr',showStandings:m.showStandings,selfCheckin:m.selfCheckin,capacityLimit:m.capacityLimit});if(s.queueMode==='clubs'&&body.withDemo)s=applyAction(s,{type:'demo'});}s.id=crypto.randomUUID();if(body.title)s.title=String(body.title).trim().slice(0,80)||s.title;
+   let s=body.withDemo?demoSession():emptySession();if(body.branding)s=applyAction(s,{...body.branding,type:'settings',title:body.title});if(body.matching){const m=body.matching;s=applyAction(s,{type:'queueSettings',queueMode:'atr',showStandings:m.showStandings,selfCheckin:false,capacityLimit:m.capacityLimit});if(s.queueMode==='clubs'&&body.withDemo)s=applyAction(s,{type:'demo'});}s.id=crypto.randomUUID();if(body.title)s.title=String(body.title).trim().slice(0,80)||s.title;
    s.globalStandingsRoot=rootId??s.id;
    await db.prepare('INSERT INTO sessions (id,owner,payload,revision,created_at) VALUES (?,?,?,?,?)').bind(s.id,owner,JSON.stringify(s),s.revision,Date.now()).run();return json({session:s,token:await issueToken(db),serverTime:Date.now()});
   }
   const id=String(body.id||'');const row=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();if(!row)return json({error:'Session not found.'},404);
-  if(body.type==='selfCheckin'){
+  if(body.type==='selfCheckin')return json({error:'Check-in is handled by the session organizer.'},403);
+  if(false){
    if(!await rateLimit(db,'checkin:'+await digest(ip+':'+id),30))return json({error:'Too many check-in attempts. Try again in 15 minutes.'},429);
    for(let attempt=0;attempt<3;attempt++){
     const current=attempt?await db.prepare('SELECT payload,revision FROM sessions WHERE id=?').bind(id).first<Row>():row;
@@ -111,6 +112,7 @@ export async function POST(request:Request){
   if(body.type!=='mutate')return json({error:'Unknown request.'},400);
   if(body.revision!==row.revision)return json({error:'Another organizer changed the session. The board has refreshed; try again.'},409);
   let action=body.action as Action;
+  if(action.type==='queueSettings')action={...action,selfCheckin:false};
   if(action.type==='addPlayers'&&Array.isArray(action.memberIds)&&action.memberIds.length){
    const ids=[...new Set(action.memberIds.map(String))];if(ids.length>50)return json({error:'Select no more than 50 members at once.'},400);const currentState=JSON.parse(row.payload) as Session;if(currentState.players.some(player=>ids.includes(player.memberId||'')&&player.status!=='checkedOut'))return json({error:'A selected member is already checked in to this session.'},409);
    const slots=ids.map(()=>'?').join(',');
