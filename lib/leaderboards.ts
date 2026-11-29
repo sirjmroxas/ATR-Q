@@ -146,8 +146,8 @@ export function globalLeaderboards(
         attended.add(memberId);
       }));
 
-      const allIds = ids.flat();
-      const uniqueGame = new Set(allIds).size === allIds.length;
+      const registeredIds = ids.flat().filter(Boolean);
+      const uniqueGame = new Set(registeredIds).size === registeredIds.length;
       const winner = uniqueGame ? recordedWinner(game) : undefined;
       if (winner !== undefined) {
         ids.forEach((team, teamIndex) => team.forEach(memberId => {
