@@ -30,6 +30,13 @@ async function readGlobalStandings(db:D1Database,row:Row){
  const group=await db.prepare('SELECT payload FROM sessions WHERE owner=?').bind(row.owner).all<{payload:string}>();
  return globalStandings(group.results.flatMap(item=>{const state=JSON.parse(item.payload) as Session;return [...(state.globalArchives??[]),state];}),JSON.parse(root.payload).globalStandingsCutoffs);
 }
+async function readInstanceLeaderboards(db:D1Database){
+ const group=await db.prepare('SELECT id,payload FROM sessions').all<{id:string;payload:string}>();
+ const sources=group.results.map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
+ const roster=await db.prepare('SELECT id,name,display_name FROM members').all<{id:string;name:string;display_name:string|null}>();
+ const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
+ return globalLeaderboards(sources,names);
+}
 async function readGlobalLeaderboards(db:D1Database,row:Row){
  await standingsRoot(db,row);
  const group=await db.prepare('SELECT id,payload FROM sessions WHERE owner=?').bind(row.owner).all<{id:string;payload:string}>();
@@ -49,6 +56,7 @@ export async function GET(request:Request){
    const rows=await env.DB.prepare("SELECT id,payload,created_at FROM sessions WHERE json_extract(payload,'$.endedAt') IS NULL ORDER BY created_at DESC LIMIT 50").all<{id:string;payload:string;created_at:number}>();
    return json({sessions:rows.results.map(row=>{const state=JSON.parse(row.payload) as Session;return {id:row.id,title:state.title,club:state.club,createdAt:row.created_at};})});
   }
+  if(url.searchParams.get('standings')==='leaderboards'&&!id)return json({leaderboards:await readInstanceLeaderboards(env.DB)});
   if(!id||!/^[a-f0-9-]{36}$/.test(id))return json({error:'Session not found.'},404);
   const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();
   if(!row)return json({error:'This session link is unavailable. Check the link with your organizer.'},404);
