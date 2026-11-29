@@ -6,6 +6,15 @@ const json=(data:unknown,status=200)=>Response.json(JSON.parse(JSON.stringify(da
 const digest=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(b=>b.toString(16).padStart(2,'0')).join('');
 function safeEqual(a:string,b:string){if(a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0;}
 type Row={owner:string;id:string;payload:string;revision:number;created_at?:number};
+async function withRealNames(db:D1Database,session:Session):Promise<Session>{
+ const memberIds=[...new Set(session.players.map(player=>player.memberId).filter((value):value is string=>!!value))];
+ if(memberIds.length){
+  const roster=await db.prepare(`SELECT id,name FROM members WHERE id IN (${memberIds.map(()=>'?').join(',')})`).bind(...memberIds).all<{id:string;name:string}>();
+  const realNames=new Map(roster.results.map(member=>[member.id,member.name]));
+  for(const player of session.players)if(player.memberId)player.realName=realNames.get(player.memberId)||undefined;
+ }
+ return session;
+}
 async function rateLimit(db:D1Database,key:string,limit:number){const now=Date.now();await db.prepare('INSERT INTO login_attempts (id,count,reset_at) VALUES (?,1,?) ON CONFLICT(id) DO UPDATE SET count=CASE WHEN reset_at<? THEN 1 ELSE count+1 END, reset_at=CASE WHEN reset_at<? THEN ? ELSE reset_at END').bind(key,now+15*60000,now,now,now+15*60000).run();const r=await db.prepare('SELECT count FROM login_attempts WHERE id=?').bind(key).first<{count:number}>();return (r?.count||0)<=limit;}
 async function issueToken(db:D1Database){const token=crypto.randomUUID()+crypto.randomUUID();await db.prepare('INSERT INTO admin_tokens (hash,session_id,expires_at) VALUES (?,NULL,?)').bind(await digest(token),Date.now()+12*3600000).run();return token;}
 async function standingsRoot(db:D1Database, row:Row) {
@@ -35,7 +44,7 @@ export async function GET(request:Request){
   const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();
   if(!row)return json({error:'This session link is unavailable. Check the link with your organizer.'},404);
   if(url.searchParams.get('standings')==='global')return json({rows:await readGlobalStandings(env.DB,row)});
-  const session=migrateDemoNames(JSON.parse(row.payload)) as Session;const memberIds=[...new Set(session.players.map(player=>player.memberId).filter((value):value is string=>!!value))];if(memberIds.length){const roster=await env.DB.prepare(`SELECT id,name FROM members WHERE id IN (${memberIds.map(()=>'?').join(',')})`).bind(...memberIds).all<{id:string;name:string}>();const realNames=new Map(roster.results.map(member=>[member.id,member.name]));for(const player of session.players)if(player.memberId)player.realName=realNames.get(player.memberId)||undefined;}return json({session,serverTime:Date.now()});
+  const session=await withRealNames(env.DB,migrateDemoNames(JSON.parse(row.payload)) as Session);return json({session,serverTime:Date.now()});
  }catch{return json({error:'Unable to load the live session.'},503);}
 }
 export async function POST(request:Request){
@@ -110,6 +119,6 @@ export async function POST(request:Request){
    const dropins=Array.isArray(action.names)?action.names.map(String):[];
    action={...action,names:[...dropins,...roster.results.map(m=>m.display_name||m.name)],memberIds:[...dropins.map(()=>''),...roster.results.map(m=>m.id)],photos:[...dropins.map(()=>''),...roster.results.map(m=>m.photo||'')]};
   }
-  const s=applyAction(JSON.parse(row.payload),action);const updated=await db.prepare('UPDATE sessions SET payload=?,revision=? WHERE id=? AND revision=?').bind(JSON.stringify(s),s.revision,id,row.revision).run();if(!updated.meta.changes)return json({error:'Session changed. Refresh and try again.'},409);return json({session:s,serverTime:Date.now()});
+  const s=applyAction(JSON.parse(row.payload),action);const updated=await db.prepare('UPDATE sessions SET payload=?,revision=? WHERE id=? AND revision=?').bind(JSON.stringify(s),s.revision,id,row.revision).run();if(!updated.meta.changes)return json({error:'Session changed. Refresh and try again.'},409);return json({session:await withRealNames(db,s),serverTime:Date.now()});
  }catch(error){return json({error:error instanceof Error&&!(error.message.includes('D1')||error.message.includes('SQL'))?error.message:'The session could not be updated. Please try again.'},400);}
 }
