@@ -19,18 +19,18 @@ export default function ForMembersPage() {
           <h2>Welcome to the club.</h2>
         </div>
         <div className="home-choices" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))' }}>
-          <Link prefetch={false} className="home-choice" href="/register" style={{ textDecoration: 'none' }}>
+          <a className="home-choice" href="/register" style={{ textDecoration: 'none' }}>
             <span className="home-choice-icon"><UserRound /></span>
             <strong>Member Profile</strong>
             <small>Register, update your details, and manage your member profile.</small>
             <span className="home-choice-arrow"><ArrowRight /></span>
-          </Link>
-          <Link prefetch={false} className="home-choice" href="/leaderboards" style={{ textDecoration: 'none' }}>
+          </a>
+          <a className="home-choice" href="/leaderboards" style={{ textDecoration: 'none' }}>
             <span className="home-choice-icon"><Trophy /></span>
             <strong>Leaderboards</strong>
             <small>See how club players are doing across the leaderboards.</small>
             <span className="home-choice-arrow"><ArrowRight /></span>
-          </Link>
+          </a>
         </div>
       </main>
       <footer className="home-footer">Built with ❤️ by The Atherton Pickleball Club.</footer>
