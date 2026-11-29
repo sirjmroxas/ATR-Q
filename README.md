@@ -4,9 +4,10 @@ A mobile-first pickleball open-play manager for The Atherton Pickleball Club. Th
 
 ## Use
 
-- The home page opens a 24-player, two-court demo saved on the current device. Unlock its organizer controls with PIN **1234**.
-- **Start a live session** creates a durable shared session. Choose a private four-digit organizer PIN. Session creation works without a ChatGPT account. Optionally include the demo lineup; otherwise the session starts empty.
-- Save the organizer URL. PIN login works for additional organizing devices. **Player QR code** shares a session-specific read-only URL. Players do not need to sign in.
+- The home page offers **For Organizers**, **For Members**, and **Live Demo**. The demo opens a local 24-player, two-court sample saved on the current device; its demo-only organizer PIN is **1234**.
+- **For Organizers** is protected by one club-wide four-digit PIN configured as the Cloudflare Worker secret `ORGANIZER_PIN`. The same PIN unlocks organizer access across all sessions. Set it with `npx wrangler secret put ORGANIZER_PIN` for the deployed Worker; do not put the PIN in source code or `wrangler.jsonc`.
+- **Start Session** creates a durable shared session without asking for a separate PIN. Optionally include the demo lineup; otherwise the session starts empty. **Active Sessions** lists sessions that have not ended and opens the selected organizer dashboard. **Manage Members** and **For Members** are placeholders for future work.
+- Save the session URL. Organizer devices use the shared club PIN; **Player QR code** shares a session-specific read-only URL. Players do not need to sign in.
 - Shared sessions poll the server every 2.5 seconds. The board caches its last received state and visibly reports a lost connection. Organizer changes are blocked while disconnected.
 - Check in names individually or paste names separated by newlines, commas, or semicolons. Skill level is optional. Waiting players can take a break without losing match history.
 - End games with optional scores. Use **End both games**, then **Fill all open courts** for batch assignment. Use a single court's **Start game** for staggered games. Swapping players keeps the existing clock running.
@@ -27,7 +28,7 @@ Actual GP counts completed games. Late arrivals start at zero GP and receive sep
 
 ## Data and security
 
-Live state, clock timestamps, history, branding, and counters are stored in D1; the local demo uses localStorage. Public session IDs are random UUIDs. Public responses contain only board data. Server-side mutations require a random bearer token, which is stored hashed on the server and in sessionStorage on the organizer device. Tokens expire after 12 hours; PIN rotation revokes other organizer tokens. PINs are salted with PBKDF2-SHA256 (100,000 iterations), with an eight-attempt, 15-minute login limit. Revisions prevent concurrent edits from overwriting one another. All SQL is parameterized. Uploaded logos are restricted to bounded PNG, JPG, or WebP data URLs.
+Live state, clock timestamps, history, branding, and counters are stored in D1; the local demo uses localStorage. Public session IDs are random UUIDs. Public responses contain only board data. Server-side mutations require a random club-wide bearer token, which is stored hashed on the server and in sessionStorage on the organizer device. Tokens expire after 12 hours and can be revoked by locking organizer access. The four-digit club PIN is read from the Worker secret `ORGANIZER_PIN`; login attempts are limited to eight per 15 minutes. Revisions prevent concurrent edits from overwriting one another. All SQL is parameterized. Uploaded logos are restricted to bounded PNG, JPG, or WebP data URLs.
 
 The public player link intentionally reveals player display names and session stats to anyone with that link. Avoid using sensitive personal information as display names.
 
