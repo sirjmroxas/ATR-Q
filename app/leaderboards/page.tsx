@@ -80,7 +80,7 @@ export default function LeaderboardsPage() {
       </header>
       <main className="home-main">
         <div className="home-subhead">
-          <Link prefetch={false} className="home-back" href="/for-members"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Back to members</Link>
+          <a className="home-back" href="/for-members"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Back to members</a>
           <span className="eyebrow">FOR MEMBERS</span>
           <h2><Trophy size={30} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 10 }} />Leaderboards</h2>
           <p style={{ color: 'var(--muted, #64748b)', marginTop: 8 }}>All-time club rankings · Completed sessions only</p>

@@ -14,7 +14,7 @@ export default function ForMembersPage() {
       </header>
       <main className="home-main">
         <div className="home-subhead">
-          <Link prefetch={false} className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Back home</Link>
+          <a className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Back home</a>
           <span className="eyebrow">FOR MEMBERS</span>
           <h2>Welcome to the club.</h2>
         </div>
