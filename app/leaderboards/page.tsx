@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { ArrowLeft, Trophy, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Trophy, RefreshCw, Crown } from 'lucide-react';
 
-type ClassicRow = { rank: number; memberId: string; name: string; games: number; wins: number; losses: number; winPercentage: number };
-type ActivityRow = { rank: number; memberId: string; name: string; sessions: number; games: number };
-type DuoRow = { rank: number; memberIds: [string, string]; names: [string, string]; games: number; wins: number; losses: number; winPercentage: number };
+type ClassicRow = { rank: number; memberId: string; name: string; photo: string | null; games: number; wins: number; losses: number; winPercentage: number };
+type ActivityRow = { rank: number; memberId: string; name: string; photo: string | null; sessions: number; games: number };
+type DuoRow = { rank: number; memberIds: [string, string]; names: [string, string]; photos: [string | null, string | null]; games: number; wins: number; losses: number; winPercentage: number };
 type BoardData = {
   classic: ClassicRow[];
   mostActiveBySessions: ActivityRow[];
@@ -33,7 +33,7 @@ const tableStyle: CSSProperties = { width: '100%', borderCollapse: 'collapse', f
 const cellStyle: CSSProperties = { padding: '12px 10px', borderBottom: '1px solid var(--border, #e5e9f0)', textAlign: 'left' };
 const numberStyle: CSSProperties = { ...cellStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 
-function Empty({ title, detail }: { title: string; detail: string }) {
+function PlayerName({ name, photo }: { name: string; photo?: string | null }) {\n  const initials = name.trim().split(/\\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';\n  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}><span style={{ width: 34, height: 34, flex: '0 0 34px', borderRadius: '50%', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#e8edf5', color: '#0b2e63', fontSize: 11, fontWeight: 800, border: '2px solid #d8deea' }}>{photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}</span><strong style={{ overflowWrap: 'anywhere' }}>{name}</strong></span>;\n}\n\nfunction Rank({ rank }: { rank: number }) {\n  const colors = rank === 1 ? { background: '#fff4cf', color: '#9a6b00', border: '#e5bd4c' } : rank === 2 ? { background: '#f0f2f5', color: '#687384', border: '#c5ccd5' } : rank === 3 ? { background: '#f8e7dc', color: '#98603d', border: '#d9a27e' } : null;\n  return <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, minWidth: 34, padding: '5px 7px', borderRadius: 999, border: `1px solid ${colors?.border || 'transparent'}`, background: colors?.background || 'transparent', color: colors?.color || 'inherit', fontWeight: 800, whiteSpace: 'nowrap' }}>{rank === 1 && <Crown size={13} fill="currentColor" />}#{rank}</span>;\n}\n\nfunction Empty({ title, detail }: { title: string; detail: string }) {
   return <div style={{ textAlign: 'center', padding: '38px 18px' }}><strong style={{ display: 'block', marginBottom: 7 }}>{title}</strong><span style={{ color: 'var(--muted, #64748b)', fontSize: 14 }}>{detail}</span></div>;
 }
 
@@ -43,6 +43,7 @@ export default function LeaderboardsPage() {
   const [activitySort, setActivitySort] = useState<ActivitySort>('sessions');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [expanded, setExpanded] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -63,6 +64,9 @@ export default function LeaderboardsPage() {
 
   const activity = activitySort === 'sessions' ? data?.mostActiveBySessions ?? [] : data?.mostActiveByGames ?? [];
   const heading = board === 'classic' ? 'Classic' : board === 'active' ? 'Most Active' : 'Dynamic Duos';
+  const visibleRows = <T,>(rows: T[]) => expanded ? rows : rows.slice(0, 10);
+  const toggleBoard = (next: Board) => { setBoard(next); setExpanded(false); };
+  const toggleActivitySort = (next: ActivitySort) => { setActivitySort(next); setExpanded(false); };
   const description = board === 'classic'
     ? 'Ranked by win percentage, with games played as the tie-breaker. Minimum 5 completed games.'
     : board === 'active'
@@ -88,9 +92,9 @@ export default function LeaderboardsPage() {
 
         <section className="surface" style={{ maxWidth: 900, padding: 'clamp(18px, 4vw, 30px)' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
-            <button type="button" style={buttonStyle(board === 'classic')} aria-pressed={board === 'classic'} onClick={() => setBoard('classic')}>Classic</button>
-            <button type="button" style={buttonStyle(board === 'active')} aria-pressed={board === 'active'} onClick={() => setBoard('active')}>Most Active</button>
-            <button type="button" style={buttonStyle(board === 'duos')} aria-pressed={board === 'duos'} onClick={() => setBoard('duos')}>Dynamic Duos</button>
+            <button type="button" style={buttonStyle(board === 'classic')} aria-pressed={board === 'classic'} onClick={() => toggleBoard('classic')}>Classic</button>
+            <button type="button" style={buttonStyle(board === 'active')} aria-pressed={board === 'active'} onClick={() => toggleBoard('active')}>Most Active</button>
+            <button type="button" style={buttonStyle(board === 'duos')} aria-pressed={board === 'duos'} onClick={() => toggleBoard('duos')}>Dynamic Duos</button>
             <span style={{ flex: 1 }} />
             <button type="button" onClick={() => void load()} disabled={loading} aria-label="Refresh leaderboards" style={{ ...buttonStyle(false), display: 'inline-flex', alignItems: 'center', gap: 7 }}>
               <RefreshCw size={14} /> Refresh
@@ -109,8 +113,8 @@ export default function LeaderboardsPage() {
               data.classic.length ? <div style={{ overflowX: 'auto' }}>
                 <table style={tableStyle}>
                   <thead><tr>{['Rank', 'Player', 'Win %', 'W', 'L', 'Games'].map((label, i) => <th key={label} style={{ ...cellStyle, ...(i > 1 ? { textAlign: 'right' } : {}), color: 'var(--muted, #64748b)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</th>)}</tr></thead>
-                  <tbody>{data.classic.map(row => <tr key={row.memberId}>
-                    <td style={cellStyle}><strong>#{row.rank}</strong></td><td style={cellStyle}><strong>{row.name}</strong></td>
+                  <tbody>{visibleRows(data.classic).map(row => <tr key={row.memberId}>
+                    <td style={cellStyle}><Rank rank={row.rank} /></td><td style={cellStyle}><PlayerName name={row.name} photo={row.photo} /></td>
                     <td style={numberStyle}>{(row.winPercentage * 100).toFixed(1)}%</td><td style={numberStyle}>{row.wins}</td><td style={numberStyle}>{row.losses}</td><td style={numberStyle}>{row.games}</td>
                   </tr>)}</tbody>
                 </table>
@@ -118,13 +122,13 @@ export default function LeaderboardsPage() {
             ) : board === 'active' ? (
               <>
                 <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-                  <button type="button" style={buttonStyle(activitySort === 'sessions')} aria-pressed={activitySort === 'sessions'} onClick={() => setActivitySort('sessions')}>Sessions attended</button>
-                  <button type="button" style={buttonStyle(activitySort === 'games')} aria-pressed={activitySort === 'games'} onClick={() => setActivitySort('games')}>Games played</button>
+                  <button type="button" style={buttonStyle(activitySort === 'sessions')} aria-pressed={activitySort === 'sessions'} onClick={() => toggleActivitySort('sessions')}>Sessions attended</button>
+                  <button type="button" style={buttonStyle(activitySort === 'games')} aria-pressed={activitySort === 'games'} onClick={() => toggleActivitySort('games')}>Games played</button>
                 </div>
                 {activity.length ? <div style={{ overflowX: 'auto' }}>
                   <table style={tableStyle}>
                     <thead><tr><th style={cellStyle}>Rank</th><th style={cellStyle}>Player</th><th style={numberStyle}>{activitySort === 'sessions' ? 'Sessions' : 'Games'}</th><th style={numberStyle}>{activitySort === 'sessions' ? 'Games' : 'Sessions'}</th></tr></thead>
-                    <tbody>{activity.map(row => <tr key={row.memberId}><td style={cellStyle}><strong>#{row.rank}</strong></td><td style={cellStyle}><strong>{row.name}</strong></td><td style={numberStyle}>{activitySort === 'sessions' ? row.sessions : row.games}</td><td style={numberStyle}>{activitySort === 'sessions' ? row.games : row.sessions}</td></tr>)}</tbody>
+                    <tbody>{visibleRows(activity).map(row => <tr key={row.memberId}><td style={cellStyle}><Rank rank={row.rank} /></td><td style={cellStyle}><PlayerName name={row.name} photo={row.photo} /></td><td style={numberStyle}>{activitySort === 'sessions' ? row.sessions : row.games}</td><td style={numberStyle}>{activitySort === 'sessions' ? row.games : row.sessions}</td></tr>)}</tbody>
                   </table>
                 </div> : <Empty title="No activity recorded yet" detail="Completed sessions will appear here." />}
               </>
@@ -132,13 +136,21 @@ export default function LeaderboardsPage() {
               data.dynamicDuos.length ? <div style={{ overflowX: 'auto' }}>
                 <table style={tableStyle}>
                   <thead><tr>{['Rank', 'Pair', 'Win %', 'W', 'L', 'Games'].map((label, i) => <th key={label} style={{ ...cellStyle, ...(i > 1 ? { textAlign: 'right' } : {}), color: 'var(--muted, #64748b)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</th>)}</tr></thead>
-                  <tbody>{data.dynamicDuos.map(row => <tr key={row.memberIds.join(':')}>
-                    <td style={cellStyle}><strong>#{row.rank}</strong></td><td style={cellStyle}><strong>{row.names[0]} + {row.names[1]}</strong></td>
+                  <tbody>{visibleRows(data.dynamicDuos).map(row => <tr key={row.memberIds.join(':')}>
+                    <td style={cellStyle}><Rank rank={row.rank} /></td><td style={cellStyle}><div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 190 }}><PlayerName name={row.names[0]} photo={row.photos?.[0]} /><span style={{ color: 'var(--muted)' }}>+</span><PlayerName name={row.names[1]} photo={row.photos?.[1]} /></div></td>
                     <td style={numberStyle}>{(row.winPercentage * 100).toFixed(1)}%</td><td style={numberStyle}>{row.wins}</td><td style={numberStyle}>{row.losses}</td><td style={numberStyle}>{row.games}</td>
                   </tr>)}</tbody>
                 </table>
               </div> : <Empty title="No qualified pairs yet" detail="A pair needs at least 5 games together with a recorded result to appear here." />
             )}
+
+          {((board === 'classic' ? data?.classic.length : board === 'active' ? activity.length : data?.dynamicDuos.length) ?? 0) > 10 && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
+              <button type="button" style={buttonStyle(false)} onClick={() => setExpanded(value => !value)}>
+                {expanded ? 'Show less' : `Show all ${board === 'classic' ? data?.classic.length : board === 'active' ? activity.length : data?.dynamicDuos.length} players`}
+              </button>
+            </div>
+          )}
         </section>
       </main>
       <footer className="home-footer">Built with ❤️ by The Atherton Pickleball Club.</footer>

@@ -30,12 +30,24 @@ async function readGlobalStandings(db:D1Database,row:Row){
  const group=await db.prepare('SELECT payload FROM sessions WHERE owner=?').bind(row.owner).all<{payload:string}>();
  return globalStandings(group.results.flatMap(item=>{const state=JSON.parse(item.payload) as Session;return [...(state.globalArchives??[]),state];}),JSON.parse(root.payload).globalStandingsCutoffs);
 }
+
+function addLeaderboardPhotos<T extends { classic: Array<{memberId:string}>; mostActiveBySessions: Array<{memberId:string}>; mostActiveByGames: Array<{memberId:string}>; dynamicDuos: Array<{memberIds:[string,string]}> }>(boards:T, photos:Record<string,string|null>) {
+ return {
+  ...boards,
+  classic: boards.classic.map(row=>({...row,photo:photos[row.memberId]??null})),
+  mostActiveBySessions: boards.mostActiveBySessions.map(row=>({...row,photo:photos[row.memberId]??null})),
+  mostActiveByGames: boards.mostActiveByGames.map(row=>({...row,photo:photos[row.memberId]??null})),
+  dynamicDuos: boards.dynamicDuos.map(row=>({...row,photos:[photos[row.memberIds[0]]??null,photos[row.memberIds[1]]??null] as [string|null,string|null]})),
+ };
+}
+
 async function readInstanceLeaderboards(db:D1Database){
  const group=await db.prepare('SELECT id,payload FROM sessions').all<{id:string;payload:string}>();
  const sources=group.results.map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
- const roster=await db.prepare('SELECT id,name,display_name FROM members').all<{id:string;name:string;display_name:string|null}>();
+ const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
- return globalLeaderboards(sources,names);
+ const photos=Object.fromEntries(roster.results.map(member=>[member.id,member.photo||null]));
+ return addLeaderboardPhotos(globalLeaderboards(sources,names),photos);
 }
 async function readGlobalLeaderboards(db:D1Database,row:Row){
  await standingsRoot(db,row);
@@ -43,7 +55,8 @@ async function readGlobalLeaderboards(db:D1Database,row:Row){
  const sources=group.results.map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
  const roster=await db.prepare('SELECT id,name,display_name FROM members').all<{id:string;name:string;display_name:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
- return globalLeaderboards(sources,names);
+ const photos=Object.fromEntries(roster.results.map(member=>[member.id,member.photo||null]));
+ return addLeaderboardPhotos(globalLeaderboards(sources,names),photos);
 }
 export async function GET(request:Request){
  try{
