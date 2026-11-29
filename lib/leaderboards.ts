@@ -146,10 +146,12 @@ export function globalLeaderboards(
         attended.add(memberId);
       }));
 
-      const winner = recordedWinner(game);
+      const allIds = ids.flat();
+      const uniqueGame = new Set(allIds).size === allIds.length;
+      const winner = uniqueGame ? recordedWinner(game) : undefined;
       if (winner !== undefined) {
         ids.forEach((team, teamIndex) => team.forEach(memberId => {
-          if (!memberId || new Set(ids.flat()).size !== ids.flat().length) return;
+          if (!memberId) return;
           const row = members.get(memberId);
           if (!row) return;
           if (teamIndex === winner) row.wins++;
@@ -157,6 +159,7 @@ export function globalLeaderboards(
         }));
       }
 
+      if (!uniqueGame) continue;
       ids.forEach((team, teamIndex) => {
         const [first, second] = team;
         if (!first || !second || first === second) return;
