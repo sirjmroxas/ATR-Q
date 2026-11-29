@@ -35,7 +35,7 @@ export async function GET(request:Request){
   const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();
   if(!row)return json({error:'This session link is unavailable. Check the link with your organizer.'},404);
   if(url.searchParams.get('standings')==='global')return json({rows:await readGlobalStandings(env.DB,row)});
-  return json({session:migrateDemoNames(JSON.parse(row.payload)),serverTime:Date.now()});
+  const session=migrateDemoNames(JSON.parse(row.payload)) as Session;const memberIds=[...new Set(session.players.map(player=>player.memberId).filter((value):value is string=>!!value))];if(memberIds.length){const roster=await env.DB.prepare(`SELECT id,name FROM members WHERE id IN (${memberIds.map(()=>'?').join(',')})`).bind(...memberIds).all<{id:string;name:string}>();const realNames=new Map(roster.results.map(member=>[member.id,member.name]));for(const player of session.players)if(player.memberId)player.realName=realNames.get(player.memberId)||undefined;}return json({session,serverTime:Date.now()});
  }catch{return json({error:'Unable to load the live session.'},503);}
 }
 export async function POST(request:Request){

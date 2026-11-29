@@ -1,7 +1,7 @@
 import type {StandingsCutoffs,StandingsSnapshot} from './global-standings';
 import {validateRating, validateHeadshot} from './player-profile.ts';
 import { DEFAULT_SLOGAN, QUEUE_MODES, clubNames, clubLineupIsValid, formatCost, isAtrMode, ladderTargets, sessionResults, type QueueMode } from './queue-modes.ts';
-export type Player = {id:string;memberId?:string;name:string;skill:string;status:'waiting'|'playing'|'paused'|'checkedOut';games:number;queueAhead?:string[];eligibleAfterStart?:number;credit?:number;partnerId?:string;photo?:string;checkInKey?:string;division?:'men'|'women';side?:'A'|'B';waitSince:number;missed:number;joinedAt:number};
+export type Player = {id:string;memberId?:string;realName?:string;name:string;skill:string;status:'waiting'|'playing'|'paused'|'checkedOut';games:number;queueAhead?:string[];eligibleAfterStart?:number;credit?:number;partnerId?:string;photo?:string;checkInKey?:string;division?:'men'|'women';side?:'A'|'B';waitSince:number;missed:number;joinedAt:number};
 type DoublesTeams = [string[], string[]];
 export type Match = {recordedPairs?:string[];teams:[string[],string[]];startedAt:number;pausedAt:number|null;pausedMs:number;id:string};
 export type Court = {id:string;name:string;match:Match|null};
