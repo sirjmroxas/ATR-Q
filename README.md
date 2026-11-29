@@ -6,10 +6,10 @@ A mobile-first pickleball open-play manager for The Atherton Pickleball Club. Th
 
 - The home page offers **For Organizers**, **For Members**, and **Live Demo**. The demo opens a local 24-player, two-court sample saved on the current device; its demo-only organizer PIN is **1234**.
 - **For Organizers** is protected by one club-wide four-digit PIN configured as the Cloudflare Worker secret `ORGANIZER_PIN`. The same PIN unlocks organizer access across all sessions. Set it with `npx wrangler secret put ORGANIZER_PIN` for the deployed Worker; do not put the PIN in source code or `wrangler.jsonc`.
-- **Start Session** creates a durable shared session without asking for a separate PIN. Optionally include the demo lineup; otherwise the session starts empty. **Active Sessions** lists sessions that have not ended and opens the selected organizer dashboard. **Manage Members** and **For Members** are placeholders for future work.
+- **Start Session** creates a durable shared session without asking for a separate PIN. Optionally include the demo lineup; otherwise the session starts empty. **Active Sessions** lists sessions that have not ended and opens the selected organizer dashboard. **Manage Members** opens the club roster. Admins can create and edit member records, retrieve each member's profile link and PIN, and control whether they appear during check-in. **For Members** opens immediate self-registration; members receive a private profile link and six-digit PIN to update their display name and photo.
 - Save the session URL. Organizer devices use the shared club PIN; **Player QR code** shares a session-specific read-only URL. Players do not need to sign in.
 - Shared sessions poll the server every 2.5 seconds. The board caches its last received state and visibly reports a lost connection. Organizer changes are blocked while disconnected.
-- Check in names individually or paste names separated by newlines, commas, or semicolons. Skill level is optional. Waiting players can take a break without losing match history.
+- Check in existing club members from the roster or add drop-in names as free text. Member IDs are stored with session participation; drop-ins remain session-only. Skill level is optional. Waiting players can take a break without losing match history.
 - End games with optional scores. Use **End both games**, then **Fill all open courts** for batch assignment. Use a single court's **Start game** for staggered games. Swapping players keeps the existing clock running.
 - Settings include club name, session title, logo upload, primary/accent hex colors, court names, low-ratio scoring, organizer access locking, demo loading, simulated rounds, and session reset.
 - The player board offers courtside QR mode, full screen, live clocks, lineups, waits, games played, and unique players met. The fairness page shows partner and opponent matrices. History supports CSV export.
@@ -62,3 +62,8 @@ QR generation uses the MIT-licensed qrcode-generator by Kazuhiko Arase, adapted 
 - `vendor/` — vendored styling assets and their license notices.
 - `package.json` and `package-lock.json` — dependency declarations and reproducible npm install lockfile.
 - `.openai/hosting.json`, `vite.config.ts`, `tsconfig.json`, and `drizzle.config.ts` — Site, build, TypeScript, and schema configuration.
+
+
+## Member roster migration
+
+Apply `drizzle/0001_members.sql` to the production D1 database before deploying this version. Member profile PINs are retained so organizers can retrieve and share them from the management page. The profile link alone does not grant access; the six-digit PIN is required.
