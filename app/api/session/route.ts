@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { migrateDemoNames, applyAction, demoSession, emptySession, type Action, type Session } from '../../../lib/engine';
 import {globalStandings, type StandingsCutoffs} from '../../../lib/global-standings';
+import {globalLeaderboards, type LeaderboardSessionSource} from '../../../lib/leaderboards';
 export const dynamic='force-dynamic';
 const json=(data:unknown,status=200)=>Response.json(JSON.parse(JSON.stringify(data,(key,value)=>key==='checkInKey'?undefined:value)),{status,headers:{'Cache-Control':'no-store'}});
 const digest=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -29,6 +30,14 @@ async function readGlobalStandings(db:D1Database,row:Row){
  const group=await db.prepare('SELECT payload FROM sessions WHERE owner=?').bind(row.owner).all<{payload:string}>();
  return globalStandings(group.results.flatMap(item=>{const state=JSON.parse(item.payload) as Session;return [...(state.globalArchives??[]),state];}),JSON.parse(root.payload).globalStandingsCutoffs);
 }
+async function readGlobalLeaderboards(db:D1Database,row:Row){
+ await standingsRoot(db,row);
+ const group=await db.prepare('SELECT id,payload FROM sessions WHERE owner=?').bind(row.owner).all<{id:string;payload:string}>();
+ const sources=group.results.map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
+ const roster=await db.prepare('SELECT id,name,display_name FROM members').all<{id:string;name:string;display_name:string|null}>();
+ const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
+ return globalLeaderboards(sources,names);
+}
 export async function GET(request:Request){
  try{
   const url=new URL(request.url),id=url.searchParams.get('id');
@@ -44,6 +53,7 @@ export async function GET(request:Request){
   const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();
   if(!row)return json({error:'This session link is unavailable. Check the link with your organizer.'},404);
   if(url.searchParams.get('standings')==='global')return json({rows:await readGlobalStandings(env.DB,row)});
+  if(url.searchParams.get('standings')==='leaderboards')return json({leaderboards:await readGlobalLeaderboards(env.DB,row)});
   const session=await withRealNames(env.DB,migrateDemoNames(JSON.parse(row.payload)) as Session);return json({session,serverTime:Date.now()});
  }catch{return json({error:'Unable to load the live session.'},503);}
 }
