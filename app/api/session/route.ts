@@ -101,6 +101,15 @@ export async function POST(request:Request){
   if(body.type==='logout'){await db.prepare('DELETE FROM admin_tokens WHERE hash=?').bind(await digest(token)).run();return json({ok:true});}
   if(body.type!=='mutate')return json({error:'Unknown request.'},400);
   if(body.revision!==row.revision)return json({error:'Another organizer changed the session. The board has refreshed; try again.'},409);
-  const s=applyAction(JSON.parse(row.payload),body.action as Action);const updated=await db.prepare('UPDATE sessions SET payload=?,revision=? WHERE id=? AND revision=?').bind(JSON.stringify(s),s.revision,id,row.revision).run();if(!updated.meta.changes)return json({error:'Session changed. Refresh and try again.'},409);return json({session:s,serverTime:Date.now()});
+  let action=body.action as Action;
+  if(action.type==='addPlayers'&&Array.isArray(action.memberIds)&&action.memberIds.length){
+   const ids=[...new Set(action.memberIds.map(String))];if(ids.length>50)return json({error:'Select no more than 50 members at once.'},400);const currentState=JSON.parse(row.payload) as Session;if(currentState.players.some(player=>ids.includes(player.memberId||'')&&player.status!=='checkedOut'))return json({error:'A selected member is already checked in to this session.'},409);
+   const slots=ids.map(()=>'?').join(',');
+   const roster=await db.prepare(`SELECT id,name,display_name,photo FROM members WHERE show_on_checkin=1 AND id IN (${slots})`).bind(...ids).all<{id:string;name:string;display_name:string|null;photo:string|null}>();
+   if(roster.results.length!==ids.length)return json({error:'One or more selected members are unavailable for check-in.'},400);
+   const dropins=Array.isArray(action.names)?action.names.map(String):[];
+   action={...action,names:[...dropins,...roster.results.map(m=>m.display_name||m.name)],memberIds:[...dropins.map(()=>''),...roster.results.map(m=>m.id)],photos:[...dropins.map(()=>''),...roster.results.map(m=>m.photo||'')]};
+  }
+  const s=applyAction(JSON.parse(row.payload),action);const updated=await db.prepare('UPDATE sessions SET payload=?,revision=? WHERE id=? AND revision=?').bind(JSON.stringify(s),s.revision,id,row.revision).run();if(!updated.meta.changes)return json({error:'Session changed. Refresh and try again.'},409);return json({session:s,serverTime:Date.now()});
  }catch(error){return json({error:error instanceof Error&&!(error.message.includes('D1')||error.message.includes('SQL'))?error.message:'The session could not be updated. Please try again.'},400);}
 }

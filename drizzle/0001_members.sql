@@ -1,0 +1,1 @@
+CREATE TABLE `members` (`id` text PRIMARY KEY NOT NULL, `name` text NOT NULL, `display_name` text, `photo` text, `show_on_checkin` integer DEFAULT 1 NOT NULL, `pin` text NOT NULL, `created_at` integer NOT NULL);
