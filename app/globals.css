@@ -265,3 +265,51 @@
 @media(max-width:370px){.requested-match-panel{padding:12px}.requested-match-teams{gap:5px}.requested-match-teams .next-player{gap:5px}.requested-match-teams .next-player>span{font-size:11px}}
 
 .history-score{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.history-edit{margin-top:0;min-height:34px;padding:7px 10px;font-size:11px}.atr-result-team.selected{border-color:var(--primary);background:#edf3fa;box-shadow:inset 0 0 0 1px var(--primary)}
+
+
+/* Public homepage and organizer entry points */
+.home-page{min-height:100dvh;background:radial-gradient(ellipse at 75% 15%,#eaf0f7 0,transparent 38%),#f5f7fa;color:#1a3455;display:flex;flex-direction:column;padding:0 clamp(20px,6vw,88px)}
+.home-header{height:100px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dfe6ef;gap:20px}
+.home-brand{display:flex;align-items:center;gap:12px;color:#0b2e63}
+.home-brand img{width:58px;height:58px;object-fit:contain}
+.home-brand span{display:grid;line-height:1}
+.home-brand small{font-size:9px;font-weight:700;letter-spacing:2px}
+.home-brand strong{font-family:'Libre Caslon Display',Georgia,serif;font-size:35px;font-weight:400}
+.home-brand em{font-size:12px;font-style:normal;letter-spacing:.5px}
+.home-kicker{font-size:10px;letter-spacing:2px;color:#72839a;font-weight:650}
+.home-main{width:min(100%,1080px);margin:0 auto;flex:1;display:flex;flex-direction:column;justify-content:center;padding:64px 0 72px}
+.home-intro{max-width:700px;margin-bottom:42px}
+.home-intro .eyebrow{color:#72839a}
+.home-intro h1{font-family:'Libre Caslon Display',Georgia,serif;font-weight:400;font-size:clamp(46px,7vw,76px);line-height:.99;letter-spacing:-1.5px;color:#0b2e63}
+.home-intro p{font-size:16px;line-height:1.7;color:#6c7e94;margin-top:22px;max-width:530px}
+.home-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.home-choice,.home-action{position:relative;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:10px;background:white;border:1px solid #e0e7ef;border-radius:12px;padding:25px 24px;min-height:190px;color:#1a3455;box-shadow:0 8px 30px #0b2e6308;transition:transform .18s,border-color .18s,box-shadow .18s}
+.home-choice:hover,.home-action:hover{transform:translateY(-3px);border-color:#a9bad0;box-shadow:0 14px 34px #0b2e6314}
+.home-choice-primary{background:#0b2e63;color:white;border-color:#0b2e63}
+.home-choice-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:9px;background:#edf2f7;color:#0b2e63}
+.home-choice-primary .home-choice-icon{background:#ffffff18;color:#e8ff4d}
+.home-choice-icon svg,.home-action>svg{width:21px;height:21px}
+.home-choice>strong,.home-action>strong{font-size:18px;font-weight:650}
+.home-choice>small,.home-action>small{font-size:12px;line-height:1.6;color:#7a8ba0;max-width:220px}
+.home-choice-primary>small{color:#c2d1e4}
+.home-choice-arrow{position:absolute;right:23px;top:29px;font-size:22px;color:#8ca0ba}
+.home-choice-primary .home-choice-arrow{color:#e8ff4d}
+.home-organizer{width:100%}
+.home-subhead{margin-bottom:24px}
+.home-subhead h2{font-family:'Libre Caslon Display',Georgia,serif;font-size:43px;font-weight:400;color:#0b2e63}
+.home-back{background:none;color:#647b96;font-size:12px;padding:0;margin-bottom:26px}
+.home-organizer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.home-action{min-height:165px}
+.home-action>svg{color:#0b2e63;margin-bottom:8px}
+.home-lock{display:inline-flex;align-items:center;gap:8px;background:transparent;color:#71839a;font-size:12px;margin-top:26px;padding:8px 0}
+.home-footer{padding:25px 0 30px;text-align:center;color:#8291a4;font-size:12px;border-top:1px solid #dfe6ef}
+.home-modal{width:min(520px,calc(100vw - 32px))}
+.home-session-list{display:grid;gap:8px;margin:20px 0;max-height:45vh;overflow:auto}
+.home-session-list>a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid var(--line);border-radius:8px;background:#f8fafc}
+.home-session-list>a>span{display:grid;gap:5px;min-width:0}
+.home-session-list strong{font-size:14px;overflow-wrap:anywhere}
+.home-session-list small{font-size:11px;color:var(--muted);line-height:1.5}
+.home-session-list b{font-size:20px;color:var(--primary)}
+.home-empty{padding:20px;border-radius:8px;background:#f5f7fa;color:#6c7e94;margin:18px 0}
+@media(max-width:760px){.home-choices,.home-organizer-grid{grid-template-columns:1fr}.home-choice{min-height:145px}.home-action{min-height:125px}.home-main{padding:46px 0}.home-intro{margin-bottom:28px}.home-intro h1{font-size:54px}}
+@media(max-width:430px){.home-page{padding:0 18px}.home-header{height:80px}.home-brand img{width:47px;height:47px}.home-brand strong{font-size:29px}.home-kicker{font-size:8px;letter-spacing:1px}.home-intro h1{font-size:47px}.home-choice{padding:21px;min-height:137px}}

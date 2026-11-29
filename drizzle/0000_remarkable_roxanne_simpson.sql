@@ -9,13 +9,11 @@ CREATE TABLE `sessions` (
 	`owner` text NOT NULL,
 	`payload` text NOT NULL,
 	`revision` integer DEFAULT 0 NOT NULL,
-	`pin_hash` text NOT NULL,
-	`pin_salt` text NOT NULL,
 	`created_at` integer NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE `admin_tokens` (
 	`hash` text PRIMARY KEY NOT NULL,
-	`session_id` text NOT NULL,
+	`session_id` text,
 	`expires_at` integer NOT NULL
 );
