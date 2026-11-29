@@ -7,7 +7,7 @@ export type Match = {recordedPairs?:string[];teams:[string[],string[]];startedAt
 export type Court = {id:string;name:string;match:Match|null};
 export type Plan = {teams:[string[],string[]];penalty:number;courtId?:string;manual?:boolean;resultFallback?:boolean;entryQueueVersion?:1};
 export type RequestedMatch = {teams:DoublesTeams;gamesRemaining:number;createdAt:number};
-export type Session = {id:string;title:string;club:string;slogan?:string;globalArchives?:StandingsSnapshot[];globalStandingsRoot?:string;globalStandingsCutoffs?:StandingsCutoffs;queueMode?:QueueMode;clubs?:{A:string;B:string};showStandings?:boolean;selfCheckin?:boolean;hardCap?:boolean;capacityLimit?:boolean;nextOverrides?:Record<string,DoublesTeams>;sharedNext?:Plan[];requestedMatch?:RequestedMatch;gameStarts?:number;primary:string;accent:string;logo:string;createdAt:number;endedAt?:number;players:Player[];courts:Court[];partners:Record<string,number>;opponents:Record<string,number>;history:{id:string;court:string;courtId?:string;teams:string[][];names:string[][];memberIds?:string[][];endedAt:number;duration:number;score:string;reason:string;winner?:0|1}[];round:number;rotationProgress:number;rotationSelections:string[];seed:number;standardRules:boolean;revision:number;updatedAt:number};
+export type Session = {id:string;title:string;club:string;slogan?:string;globalArchives?:(StandingsSnapshot & {sessionKey?:string;completedAt?:number})[];globalStandingsRoot?:string;globalStandingsCutoffs?:StandingsCutoffs;queueMode?:QueueMode;clubs?:{A:string;B:string};showStandings?:boolean;selfCheckin?:boolean;hardCap?:boolean;capacityLimit?:boolean;nextOverrides?:Record<string,DoublesTeams>;sharedNext?:Plan[];requestedMatch?:RequestedMatch;gameStarts?:number;primary:string;accent:string;logo:string;createdAt:number;endedAt?:number;players:Player[];courts:Court[];partners:Record<string,number>;opponents:Record<string,number>;history:{id:string;court:string;courtId?:string;teams:string[][];names:string[][];memberIds?:string[][];endedAt:number;duration:number;score:string;reason:string;winner?:0|1}[];round:number;rotationProgress:number;rotationSelections:string[];seed:number;standardRules:boolean;revision:number;updatedAt:number};
 export const CAP_MINUTES = 13;
 export const CAP_PLAYER_THRESHOLD = 22;
 export const CAP = CAP_MINUTES * 60_000;
@@ -880,7 +880,7 @@ export function applyAction(input:Session,action:Action,now=Date.now()):Session{
  s.globalArchives = input.globalArchives;
  if ((action.type === 'clear' || action.type === 'demo') && (input.history.length || input.players.some(player=>player.games>0))) {
    s.globalArchives = [...(input.globalArchives??[]),{
-     players:input.players.map(({name,games})=>({name,games})),history:input.history,
+     players:input.players.map(({name,games})=>({name,games})),history:input.history,sessionKey:input.id+':'+input.createdAt,...(input.endedAt!==undefined?{completedAt:input.endedAt}:{}),
    }];
  }
  s.globalStandingsRoot = input.globalStandingsRoot;
