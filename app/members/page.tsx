@@ -137,6 +137,9 @@ export default function Members() {
   return (
     <main className="checkin-page">
       <section className="surface checkin-card" style={{ maxWidth: 1040 }}>
+        <div style={{ marginBottom: 20 }}>
+          <a className="btn outline" href="/">← Back to organizer home</a>
+        </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 28 }}>
           <div>
             <h1>Member roster</h1>
