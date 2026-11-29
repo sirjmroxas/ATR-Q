@@ -7,7 +7,7 @@ export type Match = {recordedPairs?:string[];teams:[string[],string[]];startedAt
 export type Court = {id:string;name:string;match:Match|null};
 export type Plan = {teams:[string[],string[]];penalty:number;courtId?:string;manual?:boolean;resultFallback?:boolean;entryQueueVersion?:1};
 export type RequestedMatch = {teams:DoublesTeams;gamesRemaining:number;createdAt:number};
-export type Session = {id:string;title:string;club:string;slogan?:string;globalArchives?:StandingsSnapshot[];globalStandingsRoot?:string;globalStandingsCutoffs?:StandingsCutoffs;queueMode?:QueueMode;clubs?:{A:string;B:string};showStandings?:boolean;selfCheckin?:boolean;hardCap?:boolean;capacityLimit?:boolean;nextOverrides?:Record<string,DoublesTeams>;sharedNext?:Plan[];requestedMatch?:RequestedMatch;gameStarts?:number;primary:string;accent:string;logo:string;createdAt:number;endedAt?:number;players:Player[];courts:Court[];partners:Record<string,number>;opponents:Record<string,number>;history:{id:string;court:string;courtId?:string;teams:string[][];names:string[][];endedAt:number;duration:number;score:string;reason:string;winner?:0|1}[];round:number;rotationProgress:number;rotationSelections:string[];seed:number;standardRules:boolean;revision:number;updatedAt:number};
+export type Session = {id:string;title:string;club:string;slogan?:string;globalArchives?:StandingsSnapshot[];globalStandingsRoot?:string;globalStandingsCutoffs?:StandingsCutoffs;queueMode?:QueueMode;clubs?:{A:string;B:string};showStandings?:boolean;selfCheckin?:boolean;hardCap?:boolean;capacityLimit?:boolean;nextOverrides?:Record<string,DoublesTeams>;sharedNext?:Plan[];requestedMatch?:RequestedMatch;gameStarts?:number;primary:string;accent:string;logo:string;createdAt:number;endedAt?:number;players:Player[];courts:Court[];partners:Record<string,number>;opponents:Record<string,number>;history:{id:string;court:string;courtId?:string;teams:string[][];names:string[][];memberIds?:string[][];endedAt:number;duration:number;score:string;reason:string;winner?:0|1}[];round:number;rotationProgress:number;rotationSelections:string[];seed:number;standardRules:boolean;revision:number;updatedAt:number};
 export const CAP_MINUTES = 13;
 export const CAP_PLAYER_THRESHOLD = 22;
 export const CAP = CAP_MINUTES * 60_000;
@@ -561,7 +561,7 @@ function fill(s:Session,courtIds:string[],now:number,override?:{index:unknown;li
 }
 function finish(s:Session,court:Court,now:number,score:string,reason:string,winner?:0|1){
   const m=court.match;if(!m)return;const ids=m.teams.flat();const duration=elapsed(m,now);
-  s.history.unshift({id:m.id,court:court.name,courtId:court.id,teams:m.teams,names:m.teams.map(t=>t.map(id=>s.players.find(p=>p.id===id)?.name||'Player')),endedAt:now,duration,score,reason,...(winner!==undefined?{winner}:{})});
+  s.history.unshift({id:m.id,court:court.name,courtId:court.id,teams:m.teams,names:m.teams.map(t=>t.map(id=>s.players.find(p=>p.id===id)?.name||'Player')),memberIds:m.teams.map(t=>t.map(id=>s.players.find(p=>p.id===id)?.memberId||'')),endedAt:now,duration,score,reason,...(winner!==undefined?{winner}:{})});
   for(const p of s.players)if(ids.includes(p.id)){p.status='waiting';p.games++;p.waitSince=now;p.missed=0;p.eligibleAfterStart=(s.gameStarts??0)+ATR_SIT_OUT_GAMES;}
   if (s.requestedMatch) s.requestedMatch.gamesRemaining = Math.max(0, s.requestedMatch.gamesRemaining - 1);
   court.match=null;
