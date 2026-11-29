@@ -56,7 +56,8 @@ export async function GET(request:Request){
    const rows=await env.DB.prepare("SELECT id,payload,created_at FROM sessions WHERE json_extract(payload,'$.endedAt') IS NULL ORDER BY created_at DESC LIMIT 50").all<{id:string;payload:string;created_at:number}>();
    return json({sessions:rows.results.map(row=>{const state=JSON.parse(row.payload) as Session;return {id:row.id,title:state.title,club:state.club,createdAt:row.created_at};})});
   }
-  if(url.searchParams.get('standings')==='leaderboards'&&!id)return json({leaderboards:await readInstanceLeaderboards(env.DB)});\n  if(!id||!/^[a-f0-9-]{36}$/.test(id))return json({error:'Session not found.'},404);
+  if(url.searchParams.get('standings')==='leaderboards'&&!id)return json({leaderboards:await readInstanceLeaderboards(env.DB)});
+  if(!id||!/^[a-f0-9-]{36}$/.test(id))return json({error:'Session not found.'},404);
   const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();
   if(!row)return json({error:'This session link is unavailable. Check the link with your organizer.'},404);
   if(url.searchParams.get('standings')==='global')return json({rows:await readGlobalStandings(env.DB,row)});
