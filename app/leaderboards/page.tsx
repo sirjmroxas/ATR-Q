@@ -34,7 +34,7 @@ const cellStyle: CSSProperties = { padding: '12px 10px', borderBottom: '1px soli
 const numberStyle: CSSProperties = { ...cellStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 
 function PlayerName({ name, photo }: { name: string; photo?: string | null }) {
-  const initials = name.trim().split(/\\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}><span style={{ width: 34, height: 34, flex: '0 0 34px', borderRadius: '50%', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#e8edf5', color: '#0b2e63', fontSize: 11, fontWeight: 800, border: '2px solid #d8deea' }}>{photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : initials}</span><strong style={{ overflowWrap: 'anywhere' }}>{name}</strong></span>;
 } 
 
