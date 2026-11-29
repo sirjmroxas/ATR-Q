@@ -79,19 +79,6 @@ export async function POST(request:Request){
   }
   const id=String(body.id||'');const row=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();if(!row)return json({error:'Session not found.'},404);
   if(body.type==='selfCheckin')return json({error:'Check-in is handled by the session organizer.'},403);
-  if(false){
-   if(!await rateLimit(db,'checkin:'+await digest(ip+':'+id),30))return json({error:'Too many check-in attempts. Try again in 15 minutes.'},429);
-   for(let attempt=0;attempt<3;attempt++){
-    const current=attempt?await db.prepare('SELECT payload,revision FROM sessions WHERE id=?').bind(id).first<Row>():row;
-    if(!current)return json({error:'Session not found.'},404);
-    const state=JSON.parse(current.payload);
-    const next=applyAction(state,{type:'selfCheckin',name:body.name,skill:body.skill,photo:body.photo,checkInKey:body.checkInKey,division:body.division,side:body.side});
-    if(next===state)return json({session:next,serverTime:Date.now()});
-    const changed=await db.prepare('UPDATE sessions SET payload=?,revision=? WHERE id=? AND revision=?').bind(JSON.stringify(next),next.revision,id,current.revision).run();
-    if(changed.meta.changes)return json({session:next,serverTime:Date.now()});
-   }
-   return json({error:'Other players are checking in. Please submit again.'},409);
-  }
   const token=request.headers.get('authorization')?.replace(/^Bearer /,'')||'';const auth=await db.prepare('SELECT hash FROM admin_tokens WHERE hash=? AND (session_id=? OR session_id IS NULL) AND expires_at>?').bind(await digest(token),id,Date.now()).first();if(!auth)return json({error:'Unlock organizer controls to make this change.'},401);
   if(body.type==='deleteGlobalPlayer'||body.type==='resetGlobalStandings'){
    const key=String(body.playerKey??'');
