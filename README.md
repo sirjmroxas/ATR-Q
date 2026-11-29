@@ -11,7 +11,7 @@ A mobile-first pickleball open-play manager for The Atherton Pickleball Club. Th
 - Shared sessions poll the server every 2.5 seconds. The board caches its last received state and visibly reports a lost connection. Organizer changes are blocked while disconnected.
 - Check in names individually or paste names separated by newlines, commas, or semicolons. Skill level is optional. Waiting players can take a break without losing match history.
 - End games with optional scores. Use **End both games**, then **Fill all open courts** for batch assignment. Use a single court's **Start game** for staggered games. Swapping players keeps the existing clock running.
-- Settings include club name, session title, logo upload, primary/accent hex colors, court names, low-ratio scoring, PIN rotation, demo loading, simulated rounds, and session reset.
+- Settings include club name, session title, logo upload, primary/accent hex colors, court names, low-ratio scoring, organizer access locking, demo loading, simulated rounds, and session reset.
 - The player board offers courtside QR mode, full screen, live clocks, lineups, waits, games played, and unique players met. The fairness page shows partner and opponent matrices. History supports CSV export.
 
 ## Pacing and fair rotation
