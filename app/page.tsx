@@ -134,7 +134,7 @@ export default function App(){
        {s.history.length>0&&<Btn className="outline" onClick={exportHistory}><Download size={17}/>Export match history</Btn>}
        {!live&&<Btn className="outline" onClick={()=>requireAdmin({type:'demo'})}>Restart demo</Btn>}
        {live&&admin&&<Btn className="outline" onClick={()=>open({type:'organizerShare'})}>Open on another device</Btn>}
-       <Btn className="primary" onClick={()=>open({type:'create'})}>Start a new session</Btn>
+       
      </div>}
    </div>
    <Standings rows={results?.standings??[]} final/>
