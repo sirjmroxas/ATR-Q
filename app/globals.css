@@ -298,7 +298,7 @@
 .home-subhead{margin-bottom:24px}
 .home-subhead h2{font-family:'Libre Caslon Display',Georgia,serif;font-size:43px;font-weight:400;color:#0b2e63}
 .home-back{background:none;color:#647b96;font-size:12px;padding:0;margin-bottom:26px}
-.home-organizer-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.home-organizer-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .home-action{min-height:165px}
 .home-action>svg{color:#0b2e63;margin-bottom:8px}
 .home-lock{display:inline-flex;align-items:center;gap:8px;background:transparent;color:#71839a;font-size:12px;margin-top:26px;padding:8px 0}
