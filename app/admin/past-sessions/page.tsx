@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties } from 'react';
-import Link from 'next/link';
 import { ArrowLeft, CalendarDays, Clock3, History, Users } from 'lucide-react';
 
 type PastSession = {
@@ -56,7 +55,7 @@ export default function PastSessionsPage() {
   return (
     <div className="home-page" style={{ '--primary': '#0b2e63', '--accent': '#e8ff4d' } as CSSProperties}>
       <header className="home-header">
-        <Link className="home-brand" href="/">
+        <a className="home-brand" href="/">
           <img src="/atherton-footer-crest.png" alt="Atherton Pickleball Club" />
           <span><small>THE</small><strong>Atherton</strong><em>Pickleball Club</em></span>
         </Link>
@@ -65,7 +64,7 @@ export default function PastSessionsPage() {
 
       <main className="home-main" style={{ width: 'min(100%, 1080px)', justifyContent: 'flex-start' }}>
         <div className="home-subhead">
-          <Link className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Organizer workspace</Link>
+          <a className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Organizer workspace</Link>
           <span className="eyebrow">HISTORICAL SESSIONS</span>
           <h2>Past sessions</h2>
           <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.7, marginTop: 9 }}>Choose an ended session to review its matches, participation, and player mix.</p>
@@ -73,7 +72,7 @@ export default function PastSessionsPage() {
 
         {loading ? <div className="home-empty">Loading past sessions…</div> : error ? (
           <div role="alert" className="demo-notice" style={{ background: '#fff1f0', borderColor: '#f0d2ce', color: '#91443c' }}>
-            <p>{error}</p><Link className="home-back" href="/">Return to organizer workspace</Link>
+            <p>{error}</p><a className="home-back" href="/">Return to organizer workspace</a>
           </div>
         ) : sessions.length ? (
           <div className="home-session-list">
