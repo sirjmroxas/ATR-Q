@@ -110,8 +110,8 @@ export default function SessionReplayPage() {
           <div className="stats-grid">
             <div className="stat"><div className="stat-icon"><History /></div><div><span>Total matches</span><strong>{metrics.count}</strong></div></div>
             <div className="stat"><div className="stat-icon"><Clock3 /></div><div><span>Average match time</span><strong>{metrics.count ? formatDuration(metrics.average) : '—'}</strong></div></div>
-            <div className="stat"><div className="stat-icon"><Clock3 /></div><div><span>Longest match</span><strong>{metrics.longest ? formatDuration(metrics.longest.duration) : '—'}</strong><small>{metrics.longest ? formatTime(metrics.longest.endedAt) + ' · ' + metrics.longest.court : 'No matches recorded'}</small></div></div>
-            <div className="stat"><div className="stat-icon"><Clock3 /></div><div><span>Shortest match</span><strong>{metrics.shortest ? formatDuration(metrics.shortest.duration) : '—'}</strong><small>{metrics.shortest ? formatTime(metrics.shortest.endedAt) + ' · ' + metrics.shortest.court : 'No matches recorded'}</small></div></div>
+            <div className="stat"><div className="stat-icon"><Clock3 /></div><div><span>Longest match</span><strong>{metrics.longest ? formatDuration(metrics.longest.duration) : '—'}</strong><small>{metrics.longest ? 'Ended ' + formatTime(metrics.longest.endedAt) + ' · ' + metrics.longest.court : 'No matches recorded'}</small></div></div>
+            <div className="stat"><div className="stat-icon"><Clock3 /></div><div><span>Shortest match</span><strong>{metrics.shortest ? formatDuration(metrics.shortest.duration) : '—'}</strong><small>{metrics.shortest ? 'Ended ' + formatTime(metrics.shortest.endedAt) + ' · ' + metrics.shortest.court : 'No matches recorded'}</small></div></div>
           </div>
 
           <section className="surface matrix-panel" style={{ marginBottom: 28 }}>
