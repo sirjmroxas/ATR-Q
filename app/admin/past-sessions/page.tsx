@@ -78,7 +78,7 @@ export default function PastSessionsPage() {
         ) : sessions.length ? (
           <div className="home-session-list">
             {sessions.map(session => (
-              <Link key={session.id} href={'/admin/session-replay?session=' + encodeURIComponent(session.id)}>
+              <a key={session.id} href={'/admin/session-replay?session=' + encodeURIComponent(session.id)}>
                 <span>
                   <strong>{session.title}</strong>
                   <small>{session.club} · {dateTime(session.createdAt)}</small>
@@ -87,7 +87,7 @@ export default function PastSessionsPage() {
                   <small className="session-id">{session.id}</small>
                 </span>
                 <b aria-hidden="true">→</b>
-              </Link>
+              </a>
             ))}
           </div>
         ) : <div className="home-empty">No ended sessions found yet. Once a session is ended, it will appear here.</div>}
