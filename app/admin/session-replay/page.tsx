@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
-import Link from 'next/link';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ArrowLeft, Clock3, History, ShieldCheck, Users } from 'lucide-react';
 import type { Session } from '../../../lib/engine';
 import { pairKey } from '../../../lib/engine';
@@ -18,9 +17,7 @@ const formatTime = (timestamp: number) => new Date(timestamp).toLocaleTimeString
 const formatDate = (timestamp: number) => new Date(timestamp).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
 
 export default function SessionReplayPage() {
-  const [sessionId, setSessionId] = useState('');
   const [session, setSession] = useState<Session | null>(null);
-  const [token, setToken] = useState('');
   const [matrixType, setMatrixType] = useState<'partners' | 'opponents'>('partners');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -30,9 +27,6 @@ export default function SessionReplayPage() {
     const params = new URLSearchParams(window.location.search);
     const id = (params.get('session') || '').trim();
     const savedToken = sessionStorage.getItem('atr-club-token') || '';
-
-    setSessionId(id);
-    setToken(savedToken);
 
     if (!id) return;
 
@@ -75,36 +69,10 @@ export default function SessionReplayPage() {
     };
   }, [session]);
 
-  async function loadSession(event?: FormEvent) {
-    event?.preventDefault();
-    const id = sessionId.trim();
-    if (!id) { setError('Enter a session ID.'); return; }
-    const savedToken = token || sessionStorage.getItem('atr-club-token') || '';
-    if (!savedToken) { setError('Unlock organizer access from the home page, then return here.'); return; }
-    setLoading(true);
-    setError('');
-    setSession(null);
-    try {
-      const response = await fetch('/api/admin/session-replay?id=' + encodeURIComponent(id), {
-        headers: { Authorization: 'Bearer ' + savedToken },
-        cache: 'no-store',
-      });
-      const data = await response.json() as ReplayResponse;
-      if (!response.ok || !data.session) throw new Error(data.error || 'Unable to load this session.');
-      setSession(data.session);
-      setSessionId(id);
-      window.history.replaceState(null, '', '/admin/session-replay?session=' + encodeURIComponent(id));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to load this session.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <div className="home-page" style={{ '--primary': '#0b2e63', '--accent': '#e8ff4d' } as CSSProperties}>
       <header className="home-header">
-        <Link className="home-brand" href="/">
+        <a className="home-brand" href="/">
           <img src="/atherton-footer-crest.png" alt="Atherton Pickleball Club" />
           <span><small>THE</small><strong>Atherton</strong><em>Pickleball Club</em></span>
         </Link>
@@ -113,19 +81,11 @@ export default function SessionReplayPage() {
 
       <main className="home-main" style={{ width: 'min(100%, 1320px)', justifyContent: 'flex-start' }}>
         <div className="home-subhead">
-          <Link className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Organizer workspace</Link>
+          <a className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Organizer workspace</Link>
           <span className="eyebrow">READ-ONLY SESSION AUDIT</span>
           <h2>View past session</h2>
           <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.7, marginTop: 9 }}>Enter a session ID to inspect its match history and social-mix heatmap.</p>
         </div>
-
-        <form onSubmit={loadSession} className="surface" style={{ padding: 20, display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap', marginBottom: 26 }}>
-          <label className="field" style={{ flex: '1 1 360px', margin: 0 }}>
-            Session ID
-            <input value={sessionId} onChange={event => setSessionId(event.target.value)} placeholder="Paste the session ID" autoComplete="off" />
-          </label>
-          <button className="btn primary" type="submit" disabled={loading}>{loading ? 'Loading…' : 'Load session'}</button>
-        </form>
 
         {error && <div role="alert" className="demo-notice" style={{ marginBottom: 22, background: '#fff1f0', borderColor: '#f0d2ce', color: '#91443c' }}>{error}</div>}
 
