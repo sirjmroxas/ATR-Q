@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CalendarDays, Clock3, History, Users } from 'lucide-react';
 
@@ -54,7 +54,7 @@ export default function PastSessionsPage() {
   }, []);
 
   return (
-    <div className="home-page" style={{ '--primary': '#0b2e63', '--accent': '#e8ff4d' } as React.CSSProperties}>
+    <div className="home-page" style={{ '--primary': '#0b2e63', '--accent': '#e8ff4d' } as CSSProperties}>
       <header className="home-header">
         <Link className="home-brand" href="/">
           <img src="/atherton-footer-crest.png" alt="Atherton Pickleball Club" />
