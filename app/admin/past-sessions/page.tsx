@@ -58,13 +58,13 @@ export default function PastSessionsPage() {
         <a className="home-brand" href="/">
           <img src="/atherton-footer-crest.png" alt="Atherton Pickleball Club" />
           <span><small>THE</small><strong>Atherton</strong><em>Pickleball Club</em></span>
-        </Link>
+        </a>
         <span className="home-kicker">ADMIN · SESSION ARCHIVE</span>
       </header>
 
       <main className="home-main" style={{ width: 'min(100%, 1080px)', justifyContent: 'flex-start' }}>
         <div className="home-subhead">
-          <a className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Organizer workspace</Link>
+          <a className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Organizer workspace</a>
           <span className="eyebrow">HISTORICAL SESSIONS</span>
           <h2>Past sessions</h2>
           <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.7, marginTop: 9 }}>Choose an ended session to review its matches, participation, and player mix.</p>
