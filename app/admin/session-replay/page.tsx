@@ -142,12 +142,17 @@ export default function SessionReplayPage() {
           </section>
 
           <section style={{ marginBottom: 30 }}>
-            <div className="section-heading"><div><h2>Players in this session</h2><p>Historical player list and recorded game counts.</p></div></div>
+            <div className="section-heading"><div><h2>Check-in &amp; participation</h2><p>Earliest arrivals first, so you can compare when players joined with how many games they played.</p></div></div>
             <div className="surface">
-              {session.players.map(player => <div className="player-row" key={player.id} style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
-                <div className="player-name"><span className={'avatar tone-' + (player.name.charCodeAt(0) % 4)}>{player.photo ? <img src={player.photo} alt="" /> : initials(player.name)}</span><div><strong>{player.name}</strong><small>{player.status === 'checkedOut' ? 'Checked out' : player.status === 'paused' ? 'On break' : player.status === 'playing' ? 'On court' : 'Waiting'}</small></div></div>
-                <strong className="gp">{player.games} games</strong>
+              {[...session.players].sort((a, b) => {
+                const aTime = Number.isFinite(a.joinedAt) ? a.joinedAt : Number.POSITIVE_INFINITY;
+                const bTime = Number.isFinite(b.joinedAt) ? b.joinedAt : Number.POSITIVE_INFINITY;
+                return aTime - bTime || a.name.localeCompare(b.name);
+              }).map((player, index) => <div className="player-row" key={player.id} style={{ gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 12 }}>
+                <div className="player-name"><span className={'avatar tone-' + (player.name.charCodeAt(0) % 4)}>{player.photo ? <img src={player.photo} alt="" /> : initials(player.name)}</span><div><strong>{index + 1}. {player.name}</strong><small>{Number.isFinite(player.joinedAt) ? 'Arrived ' + formatTime(player.joinedAt) : 'Arrival time unavailable'} · {player.status === 'checkedOut' ? 'Checked out' : player.status === 'paused' ? 'On break' : player.status === 'playing' ? 'On court' : 'Waiting'}</small></div></div>
+                <strong className="gp" style={{ whiteSpace: 'nowrap' }}>{player.games} {player.games === 1 ? 'game' : 'games'}</strong>
               </div>)}
+              {!session.players.length && <div className="empty"><Users size={30} /><p>No player check-in records were saved for this session.</p></div>}
             </div>
           </section>
         </>}
