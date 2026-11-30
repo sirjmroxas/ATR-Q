@@ -26,9 +26,41 @@ export default function SessionReplayPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
     const params = new URLSearchParams(window.location.search);
-    setSessionId(params.get('session') || '');
-    setToken(sessionStorage.getItem('atr-club-token') || '');
+    const id = (params.get('session') || '').trim();
+    const savedToken = sessionStorage.getItem('atr-club-token') || '';
+
+    setSessionId(id);
+    setToken(savedToken);
+
+    if (!id) return;
+
+    if (!savedToken) {
+      setError('Unlock organizer access from the home page, then return here.');
+      return;
+    }
+
+    async function loadFromArchive() {
+      setLoading(true);
+      setError('');
+      try {
+        const response = await fetch('/api/admin/session-replay?id=' + encodeURIComponent(id), {
+          headers: { Authorization: 'Bearer ' + savedToken },
+          cache: 'no-store',
+        });
+        const data = await response.json() as ReplayResponse;
+        if (!response.ok || !data.session) throw new Error(data.error || 'Unable to load this session.');
+        if (!cancelled) setSession(data.session);
+      } catch (cause) {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : 'Unable to load this session.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void loadFromArchive();
+    return () => { cancelled = true; };
   }, []);
 
   const metrics = useMemo(() => {
