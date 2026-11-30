@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Clock3, History, ShieldCheck, Users } from 'lucide-react';
 import type { Session } from '../../../lib/engine';
@@ -43,7 +43,7 @@ export default function SessionReplayPage() {
     };
   }, [session]);
 
-  async function loadSession(event?: React.FormEvent) {
+  async function loadSession(event?: FormEvent) {
     event?.preventDefault();
     const id = sessionId.trim();
     if (!id) { setError('Enter a session ID.'); return; }
@@ -70,7 +70,7 @@ export default function SessionReplayPage() {
   }
 
   return (
-    <div className="home-page" style={{ '--primary': '#0b2e63', '--accent': '#e8ff4d' } as React.CSSProperties}>
+    <div className="home-page" style={{ '--primary': '#0b2e63', '--accent': '#e8ff4d' } as CSSProperties}>
       <header className="home-header">
         <Link className="home-brand" href="/">
           <img src="/atherton-footer-crest.png" alt="Atherton Pickleball Club" />
