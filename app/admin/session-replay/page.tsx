@@ -75,16 +75,16 @@ export default function SessionReplayPage() {
         <a className="home-brand" href="/">
           <img src="/atherton-footer-crest.png" alt="Atherton Pickleball Club" />
           <span><small>THE</small><strong>Atherton</strong><em>Pickleball Club</em></span>
-        </Link>
+        </a>
         <span className="home-kicker">ADMIN · SESSION REPLAY</span>
       </header>
 
       <main className="home-main" style={{ width: 'min(100%, 1320px)', justifyContent: 'flex-start' }}>
         <div className="home-subhead">
-          <a className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Organizer workspace</Link>
+          <a className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Organizer workspace</a>
           <span className="eyebrow">READ-ONLY SESSION AUDIT</span>
           <h2>View past session</h2>
-          <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.7, marginTop: 9 }}>Enter a session ID to inspect its match history and social-mix heatmap.</p>
+          <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.7, marginTop: 9 }}>Review its match history, participation, and player mix.</p>
         </div>
 
         {error && <div role="alert" className="demo-notice" style={{ marginBottom: 22, background: '#fff1f0', borderColor: '#f0d2ce', color: '#91443c' }}>{error}</div>}
