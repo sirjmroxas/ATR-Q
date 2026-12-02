@@ -42,13 +42,19 @@ function addLeaderboardPhotos<T extends { classic: Array<{memberId:string}>; win
  };
 }
 
+async function readIdentityMappings(db:D1Database):Promise<Record<string,Record<string,string>>>{
+ const rows=await db.prepare('SELECT session_id,guest_player_id,member_id FROM player_identity_mappings WHERE undone_at IS NULL').all<{session_id:string;guest_player_id:string;member_id:string}>();
+ const mappings:Record<string,Record<string,string>>={};
+ for(const row of rows.results)(mappings[row.session_id]??={})[row.guest_player_id]=row.member_id;
+ return mappings;
+}
 async function readInstanceLeaderboards(db:D1Database){
  const group=await db.prepare('SELECT id,payload FROM sessions').all<{id:string;payload:string}>();
  const sources=group.results.map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
  const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
  const photos=Object.fromEntries(roster.results.map(member=>[member.id,member.photo||null]));
- return addLeaderboardPhotos(globalLeaderboards(sources,names),photos);
+ return addLeaderboardPhotos(globalLeaderboards(sources,names,await readIdentityMappings(db)),photos);
 }
 async function readGlobalLeaderboards(db:D1Database,row:Row){
  await standingsRoot(db,row);
@@ -57,7 +63,7 @@ async function readGlobalLeaderboards(db:D1Database,row:Row){
  const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
  const photos=Object.fromEntries(roster.results.map(member=>[member.id,member.photo||null]));
- return addLeaderboardPhotos(globalLeaderboards(sources,names),photos);
+ return addLeaderboardPhotos(globalLeaderboards(sources,names,await readIdentityMappings(db)),photos);
 }
 export async function GET(request:Request){
  try{

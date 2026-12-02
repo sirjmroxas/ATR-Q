@@ -4,6 +4,7 @@ type Game = Session['history'][number];
 
 export type CompletedLeaderboardSession = {
   sessionKey: string;
+  sessionId: string;
   completedAt: number;
   history: Game[];
 };
@@ -103,11 +104,11 @@ export function completedLeaderboardSessions(sources: LeaderboardSessionSource[]
       if (typeof archive.completedAt !== 'number' || !Number.isFinite(archive.completedAt)) continue;
       const sessionKey = archive.sessionKey;
       if (!sessionKey) continue;
-      snapshots.set(sessionKey, { sessionKey, completedAt: archive.completedAt, history: archive.history });
+      snapshots.set(sessionKey, { sessionKey, sessionId: sessionKey.split(':')[0], completedAt: archive.completedAt, history: archive.history });
     }
     if (typeof source.endedAt === 'number' && Number.isFinite(source.endedAt)) {
       const sessionKey = source.id + ':' + source.createdAt;
-      snapshots.set(sessionKey, { sessionKey, completedAt: source.endedAt, history: source.history });
+      snapshots.set(sessionKey, { sessionKey, sessionId: source.id, completedAt: source.endedAt, history: source.history });
     }
   }
   return [...snapshots.values()].sort((a, b) => a.completedAt - b.completedAt);
@@ -116,6 +117,7 @@ export function completedLeaderboardSessions(sources: LeaderboardSessionSource[]
 export function globalLeaderboards(
   sources: LeaderboardSessionSource[],
   currentNames: Record<string, string> = {},
+  identityMappings: Record<string, Record<string, string>> = {},
 ): GlobalLeaderboards {
   const members = new Map<string, MemberTotals>();
   const duos = new Map<string, DuoTotals>();
@@ -141,7 +143,12 @@ export function globalLeaderboards(
           !Array.isArray(game.memberIds) || game.memberIds.length !== 2 ||
           game.memberIds.some(team => !Array.isArray(team) || team.length !== 2)) continue;
 
-      const ids = game.memberIds.map(team => team.map(id => typeof id === 'string' ? id.trim() : ''));
+      const ids = game.memberIds.map((team, teamIndex) => team.map((id, playerIndex) => {
+        const memberId = typeof id === 'string' ? id.trim() : '';
+        if (memberId) return memberId;
+        const playerId = game.teams[teamIndex]?.[playerIndex];
+        return playerId ? identityMappings[session.sessionId]?.[playerId] || '' : '';
+      }));
       const names = game.names.map(team => team.map(name => typeof name === 'string' ? name.trim() : ''));
       const seen = new Set<string>();
       ids.forEach((team, teamIndex) => team.forEach((memberId, playerIndex) => {
