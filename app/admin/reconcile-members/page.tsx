@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { ArrowLeft, Check, RefreshCw, Undo2, Users } from 'lucide-react';
 type GuestPlayer={id:string;name:string;games:number};
 type SessionOption={id:string;title:string;club:string;createdAt:number;endedAt:number;guestPlayers:GuestPlayer[]};
@@ -14,7 +14,7 @@ const control:CSSProperties={width:'100%',minHeight:44,border:'1px solid #d9e2ee
 export default function ReconcileMembersPage(){
  const [data,setData]=useState<Data>({sessions:[],members:[],mappings:[]}),[sessionId,setSessionId]=useState(''),[guestPlayerId,setGuestPlayerId]=useState(''),[memberId,setMemberId]=useState('');
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- async function load(){
+ const load=useCallback(async()=>{
   setLoading(true);setError('');
   try{
    const token=sessionStorage.getItem('atr-club-token')||'';
@@ -25,8 +25,8 @@ export default function ReconcileMembersPage(){
    setData({sessions:result.sessions||[],members:result.members||[],mappings:result.mappings||[]});
   }catch(cause){setError(cause instanceof Error?cause.message:'Unable to load reconciliation data.');}
   finally{setLoading(false);}
- }
- useEffect(()=>{void load();},[]);
+ },[]);
+ useEffect(()=>{void load();},[load]);
  const selectedSession=data.sessions.find(session=>session.id===sessionId),selectedGuest=selectedSession?.guestPlayers.find(player=>player.id===guestPlayerId),selectedMember=data.members.find(member=>member.id===memberId);
  async function createMapping(){
   if(!selectedSession||!selectedGuest||!selectedMember)return;
