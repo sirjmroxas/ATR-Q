@@ -31,10 +31,11 @@ async function readGlobalStandings(db:D1Database,row:Row){
  return globalStandings(group.results.flatMap(item=>{const state=JSON.parse(item.payload) as Session;return [...(state.globalArchives??[]),state];}),JSON.parse(root.payload).globalStandingsCutoffs);
 }
 
-function addLeaderboardPhotos<T extends { classic: Array<{memberId:string}>; mostActiveBySessions: Array<{memberId:string}>; mostActiveByGames: Array<{memberId:string}>; dynamicDuos: Array<{memberIds:[string,string]}> }>(boards:T, photos:Record<string,string|null>) {
+function addLeaderboardPhotos<T extends { classic: Array<{memberId:string}>; winPercentage: Array<{memberId:string}>; mostActiveBySessions: Array<{memberId:string}>; mostActiveByGames: Array<{memberId:string}>; dynamicDuos: Array<{memberIds:[string,string]}> }>(boards:T, photos:Record<string,string|null>) {
  return {
   ...boards,
   classic: boards.classic.map(row=>({...row,photo:photos[row.memberId]??null})),
+  winPercentage: boards.winPercentage.map(row=>({...row,photo:photos[row.memberId]??null})),
   mostActiveBySessions: boards.mostActiveBySessions.map(row=>({...row,photo:photos[row.memberId]??null})),
   mostActiveByGames: boards.mostActiveByGames.map(row=>({...row,photo:photos[row.memberId]??null})),
   dynamicDuos: boards.dynamicDuos.map(row=>({...row,photos:[photos[row.memberIds[0]]??null,photos[row.memberIds[1]]??null] as [string|null,string|null]})),
