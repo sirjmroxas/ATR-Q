@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { ArrowLeft, Trophy, RefreshCw, Crown } from 'lucide-react';
 
-type ClassicRow = { rank: number; memberId: string; name: string; photo: string | null; games: number; wins: number; losses: number; winPercentage: number };
+type ClassicRow = { rank: number; memberId: string; name: string; photo: string | null; games: number; wins: number; losses: number; winPercentage: number; netWins: number };
+type WinPercentageRow = Omit<ClassicRow, 'netWins'>;
 type ActivityRow = { rank: number; memberId: string; name: string; photo: string | null; sessions: number; games: number };
 type DuoRow = { rank: number; memberIds: [string, string]; names: [string, string]; photos: [string | null, string | null]; games: number; wins: number; losses: number; winPercentage: number };
 type BoardData = {
   classic: ClassicRow[];
-  winPercentage: ClassicRow[];
+  winPercentage: WinPercentageRow[];
   mostActiveBySessions: ActivityRow[];
   mostActiveByGames: ActivityRow[];
   dynamicDuos: DuoRow[];
