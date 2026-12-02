@@ -214,7 +214,7 @@ export function globalLeaderboards(
   let classicRank = 0;
   let previousClassic: string | undefined;
   const classic = classicCandidates.map((row, index) => {
-    const score = row.netWins + ':' + row.games;
+    const score = row.netWins + ':' + row.games + ':' + row.winPercentage;
     if (score !== previousClassic) classicRank = index + 1;
     previousClassic = score;
     return { rank: classicRank, ...row };
