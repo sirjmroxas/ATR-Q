@@ -5,17 +5,19 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { ArrowLeft, Trophy, RefreshCw, Crown } from 'lucide-react';
 
-type ClassicRow = { rank: number; memberId: string; name: string; photo: string | null; games: number; wins: number; losses: number; winPercentage: number };
+type ClassicRow = { rank: number; memberId: string; name: string; photo: string | null; games: number; wins: number; losses: number; winPercentage: number; netWins: number };
+type WinPercentageRow = Omit<ClassicRow, 'netWins'>;
 type ActivityRow = { rank: number; memberId: string; name: string; photo: string | null; sessions: number; games: number };
 type DuoRow = { rank: number; memberIds: [string, string]; names: [string, string]; photos: [string | null, string | null]; games: number; wins: number; losses: number; winPercentage: number };
 type BoardData = {
   classic: ClassicRow[];
+  winPercentage: WinPercentageRow[];
   mostActiveBySessions: ActivityRow[];
   mostActiveByGames: ActivityRow[];
   dynamicDuos: DuoRow[];
 };
 
-type Board = 'classic' | 'active' | 'duos';
+type Board = 'classic' | 'winPercentage' | 'active' | 'duos';
 type ActivitySort = 'sessions' | 'games';
 
 const buttonStyle = (active: boolean): CSSProperties => ({
@@ -73,15 +75,17 @@ export default function LeaderboardsPage() {
   useEffect(() => { void load(); }, []);
 
   const activity = activitySort === 'sessions' ? data?.mostActiveBySessions ?? [] : data?.mostActiveByGames ?? [];
-  const heading = board === 'classic' ? 'Classic' : board === 'active' ? 'Most Active' : 'Dynamic Duos';
+  const heading = board === 'classic' ? 'Classic · Net Wins' : board === 'winPercentage' ? 'Win%' : board === 'active' ? 'Most Active' : 'Dynamic Duos';
   const visibleRows = <T,>(rows: T[]) => expanded ? rows : rows.slice(0, 10);
   const toggleBoard = (next: Board) => { setBoard(next); setExpanded(false); };
   const toggleActivitySort = (next: ActivitySort) => { setActivitySort(next); setExpanded(false); };
   const description = board === 'classic'
-    ? 'Ranked by win percentage, with games played as the tie-breaker. Minimum 5 completed games.'
+    ? 'Net wins = wins minus losses. Players need at least 10 completed games and a positive net-win total to qualify.'
+    : board === 'winPercentage'
+      ? 'Ranked by win percentage, with games played as the tie-breaker. Minimum 10 completed games.'
     : board === 'active'
       ? 'A count of completed sessions attended or completed games played.'
-      : 'Ranked by win percentage, with games together as the tie-breaker. Minimum 5 games together.';
+      : 'Ranked by win percentage, with games together as the tie-breaker. Minimum 3 games together.';
 
   return (
     <div className="home-page" style={{ '--primary': '#0b2e63', '--accent': '#e8ff4d' } as CSSProperties}>
@@ -103,6 +107,7 @@ export default function LeaderboardsPage() {
         <section className="surface" style={{ maxWidth: 900, padding: 'clamp(18px, 4vw, 30px)' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
             <button type="button" style={buttonStyle(board === 'classic')} aria-pressed={board === 'classic'} onClick={() => toggleBoard('classic')}>Classic</button>
+            <button type="button" style={buttonStyle(board === 'winPercentage')} aria-pressed={board === 'winPercentage'} onClick={() => toggleBoard('winPercentage')}>Win%</button>
             <button type="button" style={buttonStyle(board === 'active')} aria-pressed={board === 'active'} onClick={() => toggleBoard('active')}>Most Active</button>
             <button type="button" style={buttonStyle(board === 'duos')} aria-pressed={board === 'duos'} onClick={() => toggleBoard('duos')}>Dynamic Duos</button>
             <span style={{ flex: 1 }} />
@@ -122,13 +127,23 @@ export default function LeaderboardsPage() {
             board === 'classic' ? (
               data.classic.length ? <div style={{ overflowX: 'auto' }}>
                 <table style={tableStyle}>
-                  <thead><tr>{['Rank', 'Player', 'Win %', 'W', 'L', 'Games'].map((label, i) => <th key={label} style={{ ...cellStyle, ...(i > 1 ? { textAlign: 'right' } : {}), color: 'var(--muted, #64748b)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</th>)}</tr></thead>
+                  <thead><tr>{['Rank', 'Player', 'Net Wins', 'W', 'L', 'Games'].map((label, i) => <th key={label} style={{ ...cellStyle, ...(i > 1 ? { textAlign: 'right' } : {}), color: 'var(--muted, #64748b)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</th>)}</tr></thead>
                   <tbody>{visibleRows(data.classic).map(row => <tr key={row.memberId}>
+                    <td style={cellStyle}><Rank rank={row.rank} /></td><td style={cellStyle}><PlayerName name={row.name} photo={row.photo} /></td>
+                    <td style={numberStyle}>{row.netWins > 0 ? `+${row.netWins}` : row.netWins}</td><td style={numberStyle}>{row.wins}</td><td style={numberStyle}>{row.losses}</td><td style={numberStyle}>{row.games}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div> : <Empty title="No qualified players yet" detail="A player needs at least 10 completed games and more wins than losses to appear here." />
+            ) : board === 'winPercentage' ? (
+              data.winPercentage.length ? <div style={{ overflowX: 'auto' }}>
+                <table style={tableStyle}>
+                  <thead><tr>{['Rank', 'Player', 'Win %', 'W', 'L', 'Games'].map((label, i) => <th key={label} style={{ ...cellStyle, ...(i > 1 ? { textAlign: 'right' } : {}), color: 'var(--muted, #64748b)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.05em' }}>{label}</th>)}</tr></thead>
+                  <tbody>{visibleRows(data.winPercentage).map(row => <tr key={row.memberId}>
                     <td style={cellStyle}><Rank rank={row.rank} /></td><td style={cellStyle}><PlayerName name={row.name} photo={row.photo} /></td>
                     <td style={numberStyle}>{(row.winPercentage * 100).toFixed(1)}%</td><td style={numberStyle}>{row.wins}</td><td style={numberStyle}>{row.losses}</td><td style={numberStyle}>{row.games}</td>
                   </tr>)}</tbody>
                 </table>
-              </div> : <Empty title="No qualified players yet" detail="A player needs at least 5 completed games with a recorded result to appear here." />
+              </div> : <Empty title="No qualified players yet" detail="A player needs at least 10 completed games with a recorded result to appear here." />
             ) : board === 'active' ? (
               <>
                 <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
@@ -151,13 +166,13 @@ export default function LeaderboardsPage() {
                     <td style={numberStyle}>{(row.winPercentage * 100).toFixed(1)}%</td><td style={numberStyle}>{row.wins}</td><td style={numberStyle}>{row.losses}</td><td style={numberStyle}>{row.games}</td>
                   </tr>)}</tbody>
                 </table>
-              </div> : <Empty title="No qualified pairs yet" detail="A pair needs at least 5 games together with a recorded result to appear here." />
+              </div> : <Empty title="No qualified pairs yet" detail="A pair needs at least 3 games together with a recorded result to appear here." />
             )}
 
-          {((board === 'classic' ? data?.classic.length : board === 'active' ? activity.length : data?.dynamicDuos.length) ?? 0) > 10 && (
+          {((board === 'classic' ? data?.classic.length : board === 'winPercentage' ? data?.winPercentage.length : board === 'active' ? activity.length : data?.dynamicDuos.length) ?? 0) > 10 && (
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
               <button type="button" style={buttonStyle(false)} onClick={() => setExpanded(value => !value)}>
-                {expanded ? 'Show less' : `Show all ${board === 'duos' ? data?.dynamicDuos.length + ' pairs' : (board === 'classic' ? data?.classic.length : activity.length) + ' players'}`}
+                {expanded ? 'Show less' : `Show all ${board === 'duos' ? data?.dynamicDuos.length + ' pairs' : (board === 'classic' ? data?.classic.length : board === 'winPercentage' ? data?.winPercentage.length : activity.length) + ' players'}`}
               </button>
             </div>
           )}

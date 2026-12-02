@@ -30,7 +30,10 @@ export type ClassicLeaderboardRow = {
   wins: number;
   losses: number;
   winPercentage: number;
+  netWins: number;
 };
+
+export type WinPercentageLeaderboardRow = Omit<ClassicLeaderboardRow, 'netWins'>;
 
 export type ActivityLeaderboardRow = {
   rank: number;
@@ -52,6 +55,7 @@ export type DuoLeaderboardRow = {
 
 export type GlobalLeaderboards = {
   classic: ClassicLeaderboardRow[];
+  winPercentage: WinPercentageLeaderboardRow[];
   mostActiveBySessions: ActivityLeaderboardRow[];
   mostActiveByGames: ActivityLeaderboardRow[];
   dynamicDuos: DuoLeaderboardRow[];
@@ -75,7 +79,9 @@ type DuoTotals = {
   losses: number;
 };
 
-const MIN_GAMES = 5;
+const CLASSIC_MIN_GAMES = 10;
+const WIN_PERCENTAGE_MIN_GAMES = 10;
+const DUO_MIN_GAMES = 3;
 const pairKey = (a: string, b: string) => [a, b].sort().join('|');
 
 function isCompletedGame(game: Game) {
@@ -189,8 +195,8 @@ export function globalLeaderboards(
   }
 
   const nameFor = (id: string, fallback: string) => currentNames[id]?.trim() || fallback;
-  const classicCandidates = [...members.values()]
-    .filter(row => row.games >= MIN_GAMES && row.wins + row.losses > 0)
+  const eligibleMembers = [...members.values()]
+    .filter(row => row.wins + row.losses > 0)
     .map(row => ({
       memberId: row.memberId,
       name: nameFor(row.memberId, row.name),
@@ -198,17 +204,34 @@ export function globalLeaderboards(
       wins: row.wins,
       losses: row.losses,
       winPercentage: row.wins / (row.wins + row.losses),
-    }))
-    .sort((a, b) => b.winPercentage - a.winPercentage || b.games - a.games || a.name.localeCompare(b.name));
+      netWins: row.wins - row.losses,
+    }));
+
+  const classicCandidates = eligibleMembers
+    .filter(row => row.games >= CLASSIC_MIN_GAMES && row.netWins > 0)
+    .sort((a, b) => b.netWins - a.netWins || b.games - a.games ||
+      b.winPercentage - a.winPercentage || a.name.localeCompare(b.name));
   let classicRank = 0;
   let previousClassic: string | undefined;
   const classic = classicCandidates.map((row, index) => {
-    const score = row.winPercentage + ':' + row.games;
+    const score = row.netWins + ':' + row.games + ':' + row.winPercentage;
     if (score !== previousClassic) classicRank = index + 1;
     previousClassic = score;
     return { rank: classicRank, ...row };
   });
 
+  const winPercentageCandidates = eligibleMembers
+    .filter(row => row.games >= WIN_PERCENTAGE_MIN_GAMES)
+    .sort((a, b) => b.winPercentage - a.winPercentage || b.games - a.games || a.name.localeCompare(b.name));
+  let winPercentageRank = 0;
+  let previousWinPercentage: string | undefined;
+  const winPercentage = winPercentageCandidates.map((row, index) => {
+    const score = row.winPercentage + ':' + row.games;
+    if (score !== previousWinPercentage) winPercentageRank = index + 1;
+    previousWinPercentage = score;
+    const { netWins: _netWins, ...winPercentageRow } = row;
+    return { rank: winPercentageRank, ...winPercentageRow };
+  });
   const activity = [...members.values()].map(row => ({
     memberId: row.memberId,
     name: nameFor(row.memberId, row.name),
@@ -222,7 +245,7 @@ export function globalLeaderboards(
   const mostActiveByGames = byGames.map((row, index) => ({ rank: index + 1, ...row }));
 
   const duoCandidates = [...duos.values()]
-    .filter(row => row.games >= MIN_GAMES && row.wins + row.losses > 0)
+    .filter(row => row.games >= DUO_MIN_GAMES && row.wins + row.losses > 0)
     .map(row => ({
       memberIds: row.memberIds,
       names: [
@@ -245,5 +268,5 @@ export function globalLeaderboards(
     return { rank: duoRank, ...row };
   });
 
-  return { classic, mostActiveBySessions, mostActiveByGames, dynamicDuos };
+  return { classic, winPercentage, mostActiveBySessions, mostActiveByGames, dynamicDuos };
 }
