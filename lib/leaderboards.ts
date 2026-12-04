@@ -174,7 +174,7 @@ export function globalLeaderboards(
       const names = game.names.map(team => team.map(name => typeof name === 'string' ? name.trim() : ''));
 
       // Count distinct teammates by stable member identity, independently of wins/losses.
-      for (const team of ids) {
+      for (const [teamIndex, team] of ids.entries()) {
         const teamMembers = [...new Set(team.filter(Boolean))];
         for (const memberId of teamMembers) {
           const partners = teammates.get(memberId) ?? new Set<string>();
@@ -182,14 +182,15 @@ export function globalLeaderboards(
           teammates.set(memberId, partners);
         }
         if (teamMembers.length === 2) {
-          const sortedIds = [...teamMembers].sort((a, b) => a.localeCompare(b)) as [string, string];
+          const sortedIds = [...teamMembers].sort((a, b) => a.localeCompare(b)) as unknown as [string, string];
           const key = pairKey(sortedIds[0], sortedIds[1]);
           let pair = teammatePairs.get(key);
           if (!pair) {
-            const nameById = new Map(team.map((memberId, index) => [memberId, names[ids.indexOf(team)]?.[index] || memberId]));
+            const nameById = new Map<string, string>();
+            team.forEach((memberId, playerIndex) => nameById.set(memberId, names[teamIndex]?.[playerIndex] || memberId));
             pair = {
               memberIds: sortedIds,
-              names: sortedIds.map(memberId => nameById.get(memberId) || memberId) as [string, string],
+              names: sortedIds.map(memberId => nameById.get(memberId) || memberId) as unknown as [string, string],
               games: 0,
             };
             teammatePairs.set(key, pair);
