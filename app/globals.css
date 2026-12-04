@@ -313,3 +313,5 @@
 .home-empty{padding:20px;border-radius:8px;background:#f5f7fa;color:#6c7e94;margin:18px 0}
 @media(max-width:760px){.home-choices,.home-organizer-grid{grid-template-columns:1fr}.home-choice{min-height:145px}.home-action{min-height:125px}.home-main{padding:46px 0}.home-intro{margin-bottom:28px}.home-intro h1{font-size:54px}}
 @media(max-width:430px){.home-page{padding:0 18px}.home-header{height:80px}.home-brand img{width:47px;height:47px}.home-brand strong{font-size:29px}.home-kicker{font-size:8px;letter-spacing:1px}.home-intro h1{font-size:47px}.home-choice{padding:21px;min-height:137px}}
+
+.trivia-scope{display:inline-flex;align-items:center;margin-left:auto;padding:4px 8px;border-radius:999px;font-size:.62rem;line-height:1;font-weight:800;letter-spacing:.08em;background:#dce6f3;color:#23466f}.trivia-scope.all-time{background:#e4edb8;color:#40551b}.courtside-trivia h2{justify-content:flex-start}

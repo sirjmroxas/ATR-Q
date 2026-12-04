@@ -54,7 +54,14 @@ async function readInstanceLeaderboards(db:D1Database){
  const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
  const photos=Object.fromEntries(roster.results.map(member=>[member.id,member.photo||null]));
- return addLeaderboardPhotos(globalLeaderboards(sources,names,await readIdentityMappings(db)),photos);
+ const boards=addLeaderboardPhotos(globalLeaderboards(sources,names,await readIdentityMappings(db)),photos);
+ try{
+  await db.prepare('INSERT INTO trivia_snapshots (id,payload,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at')
+   .bind('club',JSON.stringify(boards.trivia),Date.now()).run();
+ }catch{
+  // Keep all-time trivia optional until the trivia_snapshots migration is applied.
+ }
+ return boards;
 }
 async function readGlobalLeaderboards(db:D1Database,row:Row){
  await standingsRoot(db,row);
@@ -80,6 +87,16 @@ export async function GET(request:Request){
   if(!id||!/^[a-f0-9-]{36}$/.test(id))return json({error:'Session not found.'},404);
   const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();
   if(!row)return json({error:'This session link is unavailable. Check the link with your organizer.'},404);
+  if(url.searchParams.get('standings')==='trivia'){
+   try{
+    const snapshot=await env.DB.prepare('SELECT payload FROM trivia_snapshots WHERE id=?').bind('club').first<{payload:string}>();
+    const trivia=snapshot?JSON.parse(snapshot.payload):[];
+    return json({trivia:Array.isArray(trivia)?trivia:[]});
+   }catch{
+    // A missing or unreadable trivia table must never affect the live session board.
+    return json({trivia:[]});
+   }
+  }
   if(url.searchParams.get('standings')==='global')return json({rows:await readGlobalStandings(env.DB,row)});
   if(url.searchParams.get('standings')==='leaderboards')return json({leaderboards:await readGlobalLeaderboards(env.DB,row)});
   const session=await withRealNames(env.DB,migrateDemoNames(JSON.parse(row.payload)) as Session);return json({session,serverTime:Date.now()});
