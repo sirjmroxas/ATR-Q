@@ -17,3 +17,8 @@ export const playerIdentityMappings=sqliteTable('player_identity_mappings',{
  uniqueIndex('player_identity_mappings_active_unique').on(table.sessionId,table.guestPlayerId).where(sql`${table.undoneAt} IS NULL`),
  index('player_identity_mappings_member_idx').on(table.memberId),
 ]);
+export const triviaSnapshots=sqliteTable('trivia_snapshots',{
+ id:text('id').primaryKey(),
+ payload:text('payload').notNull(),
+ updatedAt:integer('updated_at').notNull(),
+});

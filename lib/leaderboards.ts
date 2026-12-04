@@ -54,12 +54,19 @@ export type DuoLeaderboardRow = {
   winPercentage: number;
 };
 
+export type AllTimeTriviaFact = {
+  id: 'sessions' | 'teammates' | 'besties' | 'quartet';
+  title: string;
+  detail: string;
+};
+
 export type GlobalLeaderboards = {
   classic: ClassicLeaderboardRow[];
   winPercentage: WinPercentageLeaderboardRow[];
   mostActiveBySessions: ActivityLeaderboardRow[];
   mostActiveByGames: ActivityLeaderboardRow[];
   dynamicDuos: DuoLeaderboardRow[];
+  trivia: AllTimeTriviaFact[];
 };
 
 type MemberTotals = {
@@ -78,6 +85,18 @@ type DuoTotals = {
   games: number;
   wins: number;
   losses: number;
+};
+
+type TeammatePairTotals = {
+  memberIds: [string, string];
+  names: [string, string];
+  games: number;
+};
+
+type QuartetTotals = {
+  memberIds: [string, string, string, string];
+  names: [string, string, string, string];
+  games: number;
 };
 
 const CLASSIC_MIN_GAMES = 10;
@@ -121,6 +140,9 @@ export function globalLeaderboards(
 ): GlobalLeaderboards {
   const members = new Map<string, MemberTotals>();
   const duos = new Map<string, DuoTotals>();
+  const teammates = new Map<string, Set<string>>();
+  const teammatePairs = new Map<string, TeammatePairTotals>();
+  const quartets = new Map<string, QuartetTotals>();
 
   const memberFor = (memberId: string, name: string, at: number) => {
     let row = members.get(memberId);
@@ -150,6 +172,55 @@ export function globalLeaderboards(
         return playerId ? identityMappings[session.sessionId]?.[playerId] || '' : '';
       }));
       const names = game.names.map(team => team.map(name => typeof name === 'string' ? name.trim() : ''));
+
+      // Count distinct teammates by stable member identity, independently of wins/losses.
+      for (const [teamIndex, team] of ids.entries()) {
+        const teamMembers = [...new Set(team.filter(Boolean))];
+        for (const memberId of teamMembers) {
+          const partners = teammates.get(memberId) ?? new Set<string>();
+          for (const partnerId of teamMembers) if (partnerId !== memberId) partners.add(partnerId);
+          teammates.set(memberId, partners);
+        }
+        if (teamMembers.length === 2) {
+          const sortedIds = [...teamMembers].sort((a, b) => a.localeCompare(b)) as unknown as [string, string];
+          const key = pairKey(sortedIds[0], sortedIds[1]);
+          let pair = teammatePairs.get(key);
+          if (!pair) {
+            const nameById = new Map<string, string>();
+            team.forEach((memberId, playerIndex) => nameById.set(memberId, names[teamIndex]?.[playerIndex] || memberId));
+            pair = {
+              memberIds: sortedIds,
+              names: sortedIds.map(memberId => nameById.get(memberId) || memberId) as unknown as [string, string],
+              games: 0,
+            };
+            teammatePairs.set(key, pair);
+          }
+          pair.games++;
+        }
+      }
+
+      // A foursome is the same four members appearing in one completed doubles game,
+      // regardless of which side they played on or how the teams were arranged.
+      const gameMemberIds = ids.flat();
+      if (gameMemberIds.length === 4 && gameMemberIds.every(Boolean) && new Set(gameMemberIds).size === 4) {
+        const playerNames = new Map<string, string>();
+        ids.forEach((team, teamIndex) => team.forEach((memberId, playerIndex) => {
+          if (memberId) playerNames.set(memberId, names[teamIndex]?.[playerIndex] || memberId);
+        }));
+        const memberIds = [...gameMemberIds].sort((a, b) => a.localeCompare(b)) as unknown as QuartetTotals['memberIds'];
+        const key = memberIds.join('|');
+        let quartet = quartets.get(key);
+        if (!quartet) {
+          quartet = {
+            memberIds,
+            names: memberIds.map(memberId => playerNames.get(memberId) || memberId) as unknown as QuartetTotals['names'],
+            games: 0,
+          };
+          quartets.set(key, quartet);
+        }
+        quartet.games++;
+      }
+
       const seen = new Set<string>();
       ids.forEach((team, teamIndex) => team.forEach((memberId, playerIndex) => {
         if (!memberId || seen.has(memberId)) return;
@@ -275,5 +346,53 @@ export function globalLeaderboards(
     return { rank: duoRank, ...row };
   });
 
-  return { classic, winPercentage, mostActiveBySessions, mostActiveByGames, dynamicDuos };
+  const trivia: AllTimeTriviaFact[] = [];
+  const mostSessions = bySessions[0];
+  if (mostSessions?.sessions) {
+    trivia.push({
+      id: 'sessions',
+      title: 'Sabi mo rest day?',
+      detail: `${mostSessions.name} has joined ${mostSessions.sessions} completed sessions.`,
+    });
+  }
+
+  const socialButterfly = [...teammates.entries()]
+    .map(([memberId, partners]) => ({ memberId, count: partners.size }))
+    .sort((a, b) => b.count - a.count || nameFor(a.memberId, a.memberId).localeCompare(nameFor(b.memberId, b.memberId)))[0];
+  if (socialButterfly?.count) {
+    trivia.push({
+      id: 'teammates',
+      title: 'The Social Butterfly',
+      detail: `${nameFor(socialButterfly.memberId, socialButterfly.memberId)} has partnered with ${socialButterfly.count} different players.`,
+    });
+  }
+
+  const besties = [...teammatePairs.values()]
+    .filter(row => row.games >= DUO_MIN_GAMES)
+    .sort((a, b) => b.games - a.games ||
+      nameFor(a.memberIds[0], a.names[0]).localeCompare(nameFor(b.memberIds[0], b.names[0])) ||
+      nameFor(a.memberIds[1], a.names[1]).localeCompare(nameFor(b.memberIds[1], b.names[1])))[0];
+  if (besties) {
+    trivia.push({
+      id: 'besties',
+      title: 'Besties yarn?',
+      detail: `${nameFor(besties.memberIds[0], besties.names[0])} and ${nameFor(besties.memberIds[1], besties.names[1])} have played ${besties.games} games together.`,
+    });
+  }
+
+  const repeatedQuartet = [...quartets.values()]
+    .filter(row => row.games >= 2)
+    .sort((a, b) => b.games - a.games ||
+      a.memberIds.join('|').localeCompare(b.memberIds.join('|')))[0];
+  if (repeatedQuartet) {
+    const names = repeatedQuartet.memberIds.map((memberId, index) =>
+      nameFor(memberId, repeatedQuartet.names[index]));
+    trivia.push({
+      id: 'quartet',
+      title: 'Kayo nanaman?',
+      detail: `${names.join(', ')} have crossed paths in ${repeatedQuartet.games} games.`,
+    });
+  }
+
+  return { classic, winPercentage, mostActiveBySessions, mostActiveByGames, dynamicDuos, trivia };
 }

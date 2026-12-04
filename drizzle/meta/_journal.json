@@ -15,6 +15,13 @@
       "when": 1796208000000,
       "tag": "0002_player_identity_mappings",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796352000000,
+      "tag": "0003_trivia_snapshots",
+      "breakpoints": true
     }
   ]
 }
