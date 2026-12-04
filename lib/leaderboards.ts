@@ -184,13 +184,13 @@ export function globalLeaderboards(
         ids.forEach((team, teamIndex) => team.forEach((memberId, playerIndex) => {
           if (memberId) playerNames.set(memberId, names[teamIndex]?.[playerIndex] || memberId);
         }));
-        const memberIds = [...gameMemberIds].sort((a, b) => a.localeCompare(b)) as QuartetTotals['memberIds'];
+        const memberIds = [...gameMemberIds].sort((a, b) => a.localeCompare(b)) as unknown as QuartetTotals['memberIds'];
         const key = memberIds.join('|');
         let quartet = quartets.get(key);
         if (!quartet) {
           quartet = {
             memberIds,
-            names: memberIds.map(memberId => playerNames.get(memberId) || memberId) as QuartetTotals['names'],
+            names: memberIds.map(memberId => playerNames.get(memberId) || memberId) as unknown as QuartetTotals['names'],
             games: 0,
           };
           quartets.set(key, quartet);
