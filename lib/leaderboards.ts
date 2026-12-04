@@ -87,6 +87,12 @@ type DuoTotals = {
   losses: number;
 };
 
+type TeammatePairTotals = {
+  memberIds: [string, string];
+  names: [string, string];
+  games: number;
+};
+
 type QuartetTotals = {
   memberIds: [string, string, string, string];
   names: [string, string, string, string];
@@ -135,6 +141,7 @@ export function globalLeaderboards(
   const members = new Map<string, MemberTotals>();
   const duos = new Map<string, DuoTotals>();
   const teammates = new Map<string, Set<string>>();
+  const teammatePairs = new Map<string, TeammatePairTotals>();
   const quartets = new Map<string, QuartetTotals>();
 
   const memberFor = (memberId: string, name: string, at: number) => {
@@ -173,6 +180,21 @@ export function globalLeaderboards(
           const partners = teammates.get(memberId) ?? new Set<string>();
           for (const partnerId of teamMembers) if (partnerId !== memberId) partners.add(partnerId);
           teammates.set(memberId, partners);
+        }
+        if (teamMembers.length === 2) {
+          const sortedIds = [...teamMembers].sort((a, b) => a.localeCompare(b)) as [string, string];
+          const key = pairKey(sortedIds[0], sortedIds[1]);
+          let pair = teammatePairs.get(key);
+          if (!pair) {
+            const nameById = new Map(team.map((memberId, index) => [memberId, names[ids.indexOf(team)]?.[index] || memberId]));
+            pair = {
+              memberIds: sortedIds,
+              names: sortedIds.map(memberId => nameById.get(memberId) || memberId) as [string, string],
+              games: 0,
+            };
+            teammatePairs.set(key, pair);
+          }
+          pair.games++;
         }
       }
 
@@ -344,7 +366,7 @@ export function globalLeaderboards(
     });
   }
 
-  const besties = [...duos.values()]
+  const besties = [...teammatePairs.values()]
     .filter(row => row.games >= DUO_MIN_GAMES)
     .sort((a, b) => b.games - a.games ||
       nameFor(a.memberIds[0], a.names[0]).localeCompare(nameFor(b.memberIds[0], b.names[0])) ||
