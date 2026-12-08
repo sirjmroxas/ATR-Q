@@ -13,7 +13,7 @@ export type CompetitiveState = {
   sessionId: string; title: string; phase: CompetitivePhase; revision: number;
   createdAt: number; updatedAt: number; endedAt?: number;
   players: CompetitivePlayer[]; queue: string[]; matches: CompetitiveMatch[];
-  roundNumber: number; currentRound?: { championshipMatchId: string; challengeMatchId: string };
+  roundNumber: number; currentRound?: { championshipMatchId: string; challengeMatchId?: string };
   pendingChallengeWinners?: [string, string];
   defendingPair?: [string, string]; challengerPair?: [string, string];
   oneTrueKing?: boolean;

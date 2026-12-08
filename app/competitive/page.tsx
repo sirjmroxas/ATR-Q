@@ -210,6 +210,7 @@ export default function CompetitivePage() {
           <div className="competitive-muted">{state.phase === "waiting" ? "Check in at least eight players, then start the opening round." :
             state.phase === "awaiting_players" ? (state.oneTrueKing === true && state.roundNumber >= 2 ? "Waiting for four queue players to fill the Challenge Court." : "The winners are waiting for four more queue players before the next synchronized round.") :
             state.phase === "ended" ? "This Competitive session has ended." : "Waiting for the current round to resolve."}</div>}
+        {state.currentRound && !state.currentRound.challengeMatchId && <p className="competitive-muted" style={{ marginTop: 12 }}>Challenge Court is waiting for four eligible players. Championship Court progresses independently.</p>}
         {state.phase === "awaiting_players" && state.defendingPair && state.challengerPair &&
           <div className="competitive-success" style={{ marginTop: 14 }}>Championship pair: {state.defendingPair.map((id) => playerById.get(id)?.name).join(" & ")} · Challengers: {state.challengerPair.map((id) => playerById.get(id)?.name).join(" & ")}</div>}
         {isOrganizer && state.phase === "waiting" && <div className="competitive-toolbar"><button className="competitive-button" disabled={busy || queuePlayers.length < 8} onClick={() => void mutate({ type: "start" }, "King of the Court started.")}>Start King of the Court</button></div>}
