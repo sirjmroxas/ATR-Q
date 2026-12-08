@@ -317,6 +317,14 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
         throw new Error("Enter two different whole-number scores between 0 and 99.");
       match.scoreA = scoreA; match.scoreB = scoreB; match.winner = scoreA > scoreB ? 0 : 1;
       match.status = "completed"; match.endedAt = now;
+      // Release Challenge Court losers immediately and hold its winners as the
+      // next challengers while the Championship Court finishes its match.
+      if (match.court === "challenge") {
+        const challengeWinner = match.teams[match.winner!];
+        const challengeLoser = match.teams[1 - match.winner!];
+        addWaiting(state, challengeLoser);
+        holdPlayers(state, challengeWinner);
+      }
       resolveRound(state, now);
       break;
     }
