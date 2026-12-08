@@ -73,6 +73,33 @@ assert.equal(staggered.roundNumber, 2, "the next round starts after both results
 assert.ok(readyChallengers.every((id) => staggered.matches.find((m) => m.id === staggered.currentRound.championshipMatchId).teams.flat().includes(id)),
   "the waiting Challenge Court winners are promoted when Championship Court finishes");
 
+// Championship Court advances with the waiting challengers even when Challenge Court has no players.
+let independent = createCompetitiveState("independent-courts", "Independent court test", now);
+independent = applyCompetitiveAction(independent, { type: "addPlayers", names: Array.from({ length: 8 }, (_, i) => "Independent " + (i + 1)) }, now + 1);
+independent = applyCompetitiveAction(independent, { type: "start" }, now + 2);
+const independentOpening = independent.currentRound;
+const independentChampionship = independent.matches.find((match) => match.id === independentOpening.championshipMatchId);
+const independentChallenge = independent.matches.find((match) => match.id === independentOpening.challengeMatchId);
+independent = applyCompetitiveAction(independent, {
+  type: "finishMatch", matchId: independentChallenge.id, scoreA: 11, scoreB: 8,
+}, now + 3);
+independent = applyCompetitiveAction(independent, {
+  type: "finishMatch", matchId: independentChampionship.id, scoreA: 11, scoreB: 8,
+}, now + 4);
+assert.equal(independent.roundNumber, 2, "Championship Court advances without four players for Challenge Court");
+assert.ok(independent.currentRound?.championshipMatchId, "the next Championship Court match starts");
+assert.equal(independent.currentRound?.challengeMatchId, undefined, "Challenge Court remains idle when the queue is short");
+assert.equal(independent.matches.find((match) => match.id === independent.currentRound.championshipMatchId)?.status, "playing");
+const independentChampionshipMatch = independent.matches.find((match) => match.id === independent.currentRound.championshipMatchId);
+const promotedChallengers = independent.pendingChallengeWinners;
+assert.ok(promotedChallengers?.every((id) => independentChampionshipMatch.teams.flat().includes(id)),
+  "the waiting challengers are promoted immediately");
+independent = applyCompetitiveAction(independent, { type: "addPlayers", names: ["Independent 9", "Independent 10", "Independent 11", "Independent 12"] }, now + 5);
+assert.ok(independent.currentRound?.challengeMatchId, "Challenge Court starts when four eligible players later join the queue");
+assert.equal(independent.matches.find((match) => match.id === independent.currentRound.challengeMatchId)?.status, "playing");
+assert.equal(independent.matches.find((match) => match.id === independent.currentRound.championshipMatchId)?.status, "playing",
+  "starting Challenge Court does not interrupt Championship Court");
+
 // One True King: winners from both courts advance; both losing teams return to queue.
 let state = createCompetitiveState("one-true-king", "One True King test", now);
 state = applyCompetitiveAction(state, { type: "addPlayers", names: Array.from({ length: 24 }, (_, i) => "Player " + (i + 1)) }, now + 1);
