@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { applyCompetitiveAction, createCompetitiveState } from "../../../lib/competitive/engine";
+import { applyCompetitiveAction } from "../../../lib/competitive/engine";
 import type { CompetitiveAction, CompetitiveState } from "../../../lib/competitive/types";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
