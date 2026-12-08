@@ -20,7 +20,7 @@
 .competitive-card h2 span{display:inline-grid;min-width:23px;height:23px;place-items:center;padding:0 6px;border-radius:5px;background:#edf2f7;color:#5e738c;font-size:11px}
 .competitive-courts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .competitive-court{min-width:0;padding:16px;border:1px solid var(--line);border-radius:7px;background:#fbfcfd}
-.competitive-court.championship{border-color:#c9d5a0;background:#f7f9ed}
+.competitive-court.championship{border-color:#c9d5a0;background:var(--primary)}
 .competitive-court h3{margin:0 0 12px;color:#5e738c;font-size:10px;font-weight:750;letter-spacing:1px;line-height:1.5;text-transform:uppercase}
 .competitive-team{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:8px 0}
 .competitive-player{display:inline-flex;align-items:center;max-width:100%;padding:6px 9px;border:1px solid #e3eaf1;border-radius:5px;background:#edf2f7;color:#405872;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
