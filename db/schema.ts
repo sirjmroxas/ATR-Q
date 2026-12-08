@@ -22,3 +22,10 @@ export const triviaSnapshots=sqliteTable('trivia_snapshots',{
  payload:text('payload').notNull(),
  updatedAt:integer('updated_at').notNull(),
 });
+
+export const competitiveSessions=sqliteTable('competitive_sessions',{
+ sessionId:text('session_id').primaryKey().references(()=>sessions.id,{onDelete:'cascade'}),
+ payload:text('payload').notNull(),
+ revision:integer('revision').notNull().default(0),
+ updatedAt:integer('updated_at').notNull(),
+});
