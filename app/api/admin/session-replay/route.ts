@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     ).bind(await digest(token), id, Date.now()).first();
     if (!auth) return json({ error: 'Organizer access has expired. Unlock organizer access and try again.' }, 401);
 
-    const row = await env.DB.prepare('SELECT id,payload FROM sessions WHERE id=?').bind(id).first<Row>();
+    const row = await env.DB.prepare('SELECT id,payload FROM sessions WHERE id=? AND deleted_at IS NULL').bind(id).first<Row>();
     if (!row) return json({ error: 'This session could not be found.' }, 404);
 
     const session = JSON.parse(row.payload) as Session;

@@ -27,7 +27,7 @@ async function standingsRoot(db:D1Database, row:Row) {
 }
 async function readGlobalStandings(db:D1Database,row:Row){
  const root=await standingsRoot(db,row);
- const group=await db.prepare('SELECT payload FROM sessions WHERE owner=?').bind(row.owner).all<{payload:string}>();
+ const group=await db.prepare('SELECT payload FROM sessions WHERE owner=? AND deleted_at IS NULL').bind(row.owner).all<{payload:string}>();
  return globalStandings(group.results.flatMap(item=>{const state=JSON.parse(item.payload) as Session & {sessionType?:string};return state.sessionType==='competitive'?[]:[...(state.globalArchives??[]),state];}),JSON.parse(root.payload).globalStandingsCutoffs);
 }
 
@@ -43,13 +43,13 @@ function addLeaderboardPhotos<T extends { classic: Array<{memberId:string}>; win
 }
 
 async function readIdentityMappings(db:D1Database):Promise<Record<string,Record<string,string>>>{
- const rows=await db.prepare('SELECT session_id,guest_player_id,member_id FROM player_identity_mappings WHERE undone_at IS NULL').all<{session_id:string;guest_player_id:string;member_id:string}>();
+ const rows=await db.prepare('SELECT session_id,guest_player_id,member_id FROM player_identity_mappings WHERE undone_at IS NULL AND session_id IN (SELECT id FROM sessions WHERE deleted_at IS NULL)').all<{session_id:string;guest_player_id:string;member_id:string}>();
  const mappings:Record<string,Record<string,string>>={};
  for(const row of rows.results)(mappings[row.session_id]??={})[row.guest_player_id]=row.member_id;
  return mappings;
 }
 async function readInstanceLeaderboards(db:D1Database){
- const group=await db.prepare('SELECT id,payload FROM sessions').all<{id:string;payload:string}>();
+ const group=await db.prepare('SELECT id,payload FROM sessions WHERE deleted_at IS NULL').all<{id:string;payload:string}>();
  const sources=group.results.filter(item=>(JSON.parse(item.payload) as Session & {sessionType?:string}).sessionType!=='competitive').map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
  const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
@@ -65,7 +65,7 @@ async function readInstanceLeaderboards(db:D1Database){
 }
 async function readGlobalLeaderboards(db:D1Database,row:Row){
  await standingsRoot(db,row);
- const group=await db.prepare('SELECT id,payload FROM sessions WHERE owner=?').bind(row.owner).all<{id:string;payload:string}>();
+ const group=await db.prepare('SELECT id,payload FROM sessions WHERE owner=? AND deleted_at IS NULL').bind(row.owner).all<{id:string;payload:string}>();
  const sources=group.results.filter(item=>(JSON.parse(item.payload) as Session & {sessionType?:string}).sessionType!=='competitive').map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
  const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
@@ -80,12 +80,12 @@ export async function GET(request:Request){
    const token=request.headers.get('authorization')?.replace(/^Bearer /,'')||'';
    const auth=await env.DB.prepare('SELECT hash FROM admin_tokens WHERE hash=? AND session_id IS NULL AND expires_at>?').bind(await digest(token),Date.now()).first();
    if(!auth)return json({error:'Organizer access is required.'},401);
-   const rows=await env.DB.prepare("SELECT id,payload,created_at FROM sessions WHERE json_extract(payload,'$.endedAt') IS NULL ORDER BY created_at DESC LIMIT 50").all<{id:string;payload:string;created_at:number}>();
+   const rows=await env.DB.prepare("SELECT id,payload,created_at FROM sessions WHERE deleted_at IS NULL AND json_extract(payload,'$.endedAt') IS NULL ORDER BY created_at DESC LIMIT 50").all<{id:string;payload:string;created_at:number}>();
    return json({sessions:rows.results.map(row=>{const state=JSON.parse(row.payload) as Session & {sessionType?:string};return {id:row.id,title:state.title,club:state.club,sessionType:state.sessionType??'socialMix',createdAt:row.created_at};})});
   }
   if(url.searchParams.get('standings')==='leaderboards'&&!id)return json({leaderboards:await readInstanceLeaderboards(env.DB)});
   if(!id||!/^[a-f0-9-]{36}$/.test(id))return json({error:'Session not found.'},404);
-  const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();
+  const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND deleted_at IS NULL').bind(id).first<Row>();
   if(!row)return json({error:'This session link is unavailable. Check the link with your organizer.'},404);
   if(url.searchParams.get('standings')==='trivia'){
    try{
@@ -123,7 +123,7 @@ export async function POST(request:Request){
    if(!auth)return json({error:'Unlock club organizer access before creating a session.'},401);
    let owner='guest:'+crypto.randomUUID(),rootId:string|undefined;
    if(body.previousSessionId){
-    const previous=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(String(body.previousSessionId)).first<Row>();
+    const previous=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND deleted_at IS NULL').bind(String(body.previousSessionId)).first<Row>();
     if(!previous)return json({error:'Previous session not found. Paste its session link.'},404);
     const root=await standingsRoot(db,previous);owner=previous.owner;rootId=root.id;
    }
@@ -132,7 +132,7 @@ export async function POST(request:Request){
    s.globalStandingsRoot=rootId??s.id;
    await db.prepare('INSERT INTO sessions (id,owner,payload,revision,created_at) VALUES (?,?,?,?,?)').bind(s.id,owner,JSON.stringify(s),s.revision,Date.now()).run();return json({session:s,token:await issueToken(db),serverTime:Date.now()});
   }
-  const id=String(body.id||'');const row=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();if(!row)return json({error:'Session not found.'},404);
+  const id=String(body.id||'');const row=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND deleted_at IS NULL').bind(id).first<Row>();if(!row)return json({error:'Session not found.'},404);
   if((JSON.parse(row.payload) as {sessionType?:string}).sessionType==='competitive')return json({error:'Use the Competitive API for this session.'},400);
   if(body.type==='selfCheckin')return json({error:'Check-in is handled by the session organizer.'},403);
   const token=request.headers.get('authorization')?.replace(/^Bearer /,'')||'';const auth=await db.prepare('SELECT hash FROM admin_tokens WHERE hash=? AND (session_id=? OR session_id IS NULL) AND expires_at>?').bind(await digest(token),id,Date.now()).first();if(!auth)return json({error:'Unlock organizer controls to make this change.'},401);
@@ -164,6 +164,6 @@ export async function POST(request:Request){
    const dropins=Array.isArray(action.names)?action.names.map(String):[];
    action={...action,names:[...dropins,...roster.results.map(m=>m.display_name||m.name)],memberIds:[...dropins.map(()=>''),...roster.results.map(m=>m.id)],photos:[...dropins.map(()=>''),...roster.results.map(m=>m.photo||'')]};
   }
-  const s=applyAction(JSON.parse(row.payload),action);const updated=await db.prepare('UPDATE sessions SET payload=?,revision=? WHERE id=? AND revision=?').bind(JSON.stringify(s),s.revision,id,row.revision).run();if(!updated.meta.changes)return json({error:'Session changed. Refresh and try again.'},409);return json({session:await withRealNames(db,s),serverTime:Date.now()});
+  const s=applyAction(JSON.parse(row.payload),action);const updated=await db.prepare('UPDATE sessions SET payload=?,revision=? WHERE id=? AND revision=? AND deleted_at IS NULL').bind(JSON.stringify(s),s.revision,id,row.revision).run();if(!updated.meta.changes)return json({error:'Session changed. Refresh and try again.'},409);return json({session:await withRealNames(db,s),serverTime:Date.now()});
  }catch(error){return json({error:error instanceof Error&&!(error.message.includes('D1')||error.message.includes('SQL'))?error.message:'The session could not be updated. Please try again.'},400);}
 }

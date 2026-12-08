@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     if (!env.DB) return json({ error: "Live sessions are temporarily unavailable." }, 503);
     const sessionId = new URL(request.url).searchParams.get("id") || "";
     if (!/^[a-f0-9-]{36}$/.test(sessionId)) return json({ error: "Session not found." }, 404);
-    const session = await env.DB.prepare("SELECT id,payload FROM sessions WHERE id=?").bind(sessionId).first<SessionRow>();
+    const session = await env.DB.prepare("SELECT id,payload FROM sessions WHERE id=? AND deleted_at IS NULL").bind(sessionId).first<SessionRow>();
     if (!session) return json({ error: "Session not found." }, 404);
     const metadata = JSON.parse(session.payload) as { sessionType?: string };
     if (metadata.sessionType !== "competitive") return json({ error: "This is not a Competitive session." }, 400);
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     if (raw.length > 450000) return json({ error: "Request is too large." }, 413);
     const body = JSON.parse(raw) as { type?: string; sessionId?: string; revision?: number; action?: CompetitiveAction };
     const sessionId = String(body.sessionId || "");
-    const session = await env.DB.prepare("SELECT id,payload FROM sessions WHERE id=?").bind(sessionId).first<SessionRow>();
+    const session = await env.DB.prepare("SELECT id,payload FROM sessions WHERE id=? AND deleted_at IS NULL").bind(sessionId).first<SessionRow>();
     if (!session) return json({ error: "Session not found." }, 404);
     const metadata = JSON.parse(session.payload) as { sessionType?: string };
     if (metadata.sessionType !== "competitive") return json({ error: "This is not a Competitive session." }, 400);
@@ -64,8 +64,8 @@ export async function POST(request: Request) {
     }
     const current = JSON.parse(row.payload) as CompetitiveState;
     const next = applyCompetitiveAction(current, action, Date.now());
-    const updated = await env.DB.prepare("UPDATE competitive_sessions SET payload=?,revision=?,updated_at=? WHERE session_id=? AND revision=?")
-      .bind(JSON.stringify(next), next.revision, next.updatedAt, sessionId, row.revision).run();
+    const updated = await env.DB.prepare("UPDATE competitive_sessions SET payload=?,revision=?,updated_at=? WHERE session_id=? AND revision=? AND EXISTS (SELECT 1 FROM sessions WHERE id=? AND deleted_at IS NULL)")
+      .bind(JSON.stringify(next), next.revision, next.updatedAt, sessionId, row.revision, sessionId).run();
     if (!updated.meta.changes) return json({ error: "Competitive changed. Refresh and try again." }, 409);
     if (action.type === "endSession") {
       const parent = JSON.parse(session.payload) as Record<string, unknown>;
