@@ -33,6 +33,28 @@ function takePlayers(queue: string[], players: CompetitivePlayer[], count: numbe
 function takeFour(queue: string[], players: CompetitivePlayer[]) {
   return takePlayers(queue, players, 4);
 }
+function takeKingPartners(queue: string[], players: CompetitivePlayer[], kingId: string, previousPartnerId: string) {
+  const king = players.find((player) => player.id === kingId);
+  const previousPartner = players.find((player) => player.id === previousPartnerId);
+  if (!king || !previousPartner) return null;
+  const candidates = queue.filter((id) => players.some((player) => player.id === id && player.status === "waiting"));
+  for (let i = 0; i < candidates.length; i++) {
+    for (let j = i + 1; j < candidates.length; j++) {
+      const first = candidates[i], second = candidates[j];
+      const firstCanJoinKing = first !== king.lastPartnerId;
+      const secondCanJoinPrevious = second !== previousPartner.lastPartnerId;
+      const secondCanJoinKing = second !== king.lastPartnerId;
+      const firstCanJoinPrevious = first !== previousPartner.lastPartnerId;
+      let kingFresh: string | undefined, challengerFresh: string | undefined;
+      if (firstCanJoinKing && secondCanJoinPrevious) { kingFresh = first; challengerFresh = second; }
+      else if (secondCanJoinKing && firstCanJoinPrevious) { kingFresh = second; challengerFresh = first; }
+      if (!kingFresh || !challengerFresh) continue;
+      const used = new Set([kingFresh, challengerFresh]);
+      return { kingFresh, challengerFresh, queue: queue.filter((id) => !used.has(id)) };
+    }
+  }
+  return null;
+}
 function shuffle<T>(items: T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
@@ -135,13 +157,13 @@ function startNextOneTrueKingRound(state: CompetitiveState, now: number) {
   const kingId = state.kingId;
   const previousPartnerId = state.kingPreviousPartnerId;
   if (!kingId || !previousPartnerId) { state.phase = "awaiting_players"; return; }
-  const partners = takePlayers(state.queue, state.players, 2);
+  const partners = takeKingPartners(state.queue, state.players, kingId, previousPartnerId);
   if (!partners) { state.phase = "awaiting_players"; return; }
   const challengeGroup = takeFour(partners.queue, state.players);
   if (!challengeGroup) { state.phase = "awaiting_players"; return; }
   state.queue = challengeGroup.queue;
   state.roundNumber += 1;
-  const championship = createMatch(state, "championship", [[kingId, partners.ids[0]], [previousPartnerId, partners.ids[1]]], now);
+  const championship = createMatch(state, "championship", [[kingId, partners.kingFresh], [previousPartnerId, partners.challengerFresh]], now);
   const challenge = createMatch(state, "challenge", makeFreshTeams(challengeGroup.ids, state.players), now);
   state.currentRound = { championshipMatchId: championship.id, challengeMatchId: challenge.id };
   state.phase = "active";
