@@ -233,3 +233,5 @@
 .competitive-share-copy{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px}
 .competitive-share-open{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:13px;color:var(--primary);font-size:12px;font-weight:650;text-decoration:none}
 .competitive-share-open:hover{text-decoration:underline}
+
+.competitive-share-notice{margin:8px 0 0;color:#526442;font-size:11px;text-align:center}
