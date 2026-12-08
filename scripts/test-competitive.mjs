@@ -56,9 +56,19 @@ assert.ok(releasedPlayers.every((id) => staggered.queue.includes(id)),
   "Challenge Court losers return to the queue immediately");
 assert.ok(staggeredChampionship.teams.flat().every((id) => staggered.players.find((player) => player.id === id).status === "playing"),
   "Championship Court players remain on court");
+assert.ok(staggered.currentRound.challengeMatchId !== staggeredChallenge.id, "a fresh Challenge Court game starts immediately when four queue players are available");
+const followupChallenge = staggered.matches.find((match) => match.id === staggered.currentRound.challengeMatchId);
+assert.equal(followupChallenge.status, "playing");
+assert.ok(staggered.pendingChallengeWinners.every((id) => staggered.players.find((player) => player.id === id).status === "held"));
+staggered = applyCompetitiveAction(staggered, {
+  type: "finishMatch", matchId: followupChallenge.id, scoreA: 11, scoreB: 7,
+}, now + 4);
+assert.ok(followupChallenge.teams.flat().every((id) => staggered.queue.includes(id)), "follow-up Challenge Court players return to queue");
+assert.equal(staggered.pendingChallengeWinners.join(","), readyChallengers.join(","), "follow-up winners do not replace the waiting challengers");
+assert.equal(staggered.currentRound.challengeMatchId, followupChallenge.id, "no further Challenge Court game starts before Championship Court advances");
 staggered = applyCompetitiveAction(staggered, {
   type: "finishMatch", matchId: staggeredChampionship.id, scoreA: 11, scoreB: 8,
-}, now + 4);
+}, now + 5);
 assert.equal(staggered.roundNumber, 2, "the next round starts after both results are in");
 assert.ok(readyChallengers.every((id) => staggered.matches.find((m) => m.id === staggered.currentRound.championshipMatchId).teams.flat().includes(id)),
   "the waiting Challenge Court winners are promoted when Championship Court finishes");

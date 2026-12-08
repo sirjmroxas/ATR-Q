@@ -180,27 +180,28 @@ function startNextRound(state: CompetitiveState, now: number) {
   if (state.oneTrueKing === true) startNextOneTrueKingRound(state, now);
   else startNextLegacyRound(state, now);
 }
-function resolveLegacyRound(state: CompetitiveState, championship: CompetitiveMatch, challenge: CompetitiveMatch, now: number) {
+function resolveLegacyRound(state: CompetitiveState, championship: CompetitiveMatch, now: number) {
   const champWinner = championship.teams[championship.winner!] as [string, string];
-  const challengeWinner = challenge.teams[challenge.winner!] as [string, string];
-  const losers = [championship.teams[1 - championship.winner!], challenge.teams[1 - challenge.winner!]];
-  for (const team of losers) addWaiting(state, team);
+  const challengeWinner = state.pendingChallengeWinners;
+  if (!challengeWinner) throw new Error("The next challengers are missing.");
+  addWaiting(state, championship.teams[1 - championship.winner!]);
   holdPlayers(state, [...champWinner, ...challengeWinner]);
   state.defendingPair = [...champWinner];
   state.challengerPair = [...challengeWinner];
+  delete state.pendingChallengeWinners;
   delete state.currentRound;
   state.phase = "awaiting_players";
   startNextLegacyRound(state, now);
 }
-function resolveOneTrueKingRound(state: CompetitiveState, championship: CompetitiveMatch, challenge: CompetitiveMatch, now: number) {
+function resolveOneTrueKingRound(state: CompetitiveState, championship: CompetitiveMatch, now: number) {
   const champWinner = championship.teams[championship.winner!] as [string, string];
   const champLoser = championship.teams[1 - championship.winner!] as [string, string];
-  const challengeWinner = challenge.teams[challenge.winner!] as [string, string];
-  const challengeLoser = challenge.teams[1 - challenge.winner!] as [string, string];
+  const challengeWinner = state.pendingChallengeWinners;
+  if (!challengeWinner) throw new Error("The next challengers are missing.");
 
-  // Both courts feed the next Championship round: winners are held for promotion/defense,
-  // while both losing teams return to the general queue.
-  addWaiting(state, [...champLoser, ...challengeLoser]);
+  // The first Challenge Court winners remain the next challengers. A follow-up game
+  // may run while Championship Court is active, but its players return to the queue.
+  addWaiting(state, champLoser);
 
   if (championship.round === 1) {
     holdPlayers(state, [...champWinner, ...challengeWinner]);
@@ -238,6 +239,7 @@ function resolveOneTrueKingRound(state: CompetitiveState, championship: Competit
     state.titleContenders = [...champWinner, ...challengeWinner] as [string, string, string, string];
   }
   delete state.currentRound;
+  delete state.pendingChallengeWinners;
   state.phase = "awaiting_players";
   startNextOneTrueKingRound(state, now);
 }
@@ -247,8 +249,8 @@ function resolveRound(state: CompetitiveState, now: number) {
   const challenge = matchFor(state, state.currentRound.challengeMatchId);
   if (!championship || !challenge || championship.status !== "completed" || challenge.status !== "completed" ||
       championship.winner === undefined || challenge.winner === undefined) return;
-  if (state.oneTrueKing === true) resolveOneTrueKingRound(state, championship, challenge, now);
-  else resolveLegacyRound(state, championship, challenge, now);
+  if (state.oneTrueKing === true) resolveOneTrueKingRound(state, championship, now);
+  else resolveLegacyRound(state, championship, now);
 }
 
 export function applyCompetitiveAction(input: CompetitiveState, action: CompetitiveAction, now = Date.now()): CompetitiveState {
@@ -320,10 +322,27 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
       // Release Challenge Court losers immediately and hold its winners as the
       // next challengers while the Championship Court finishes its match.
       if (match.court === "challenge") {
-        const challengeWinner = match.teams[match.winner!];
-        const challengeLoser = match.teams[1 - match.winner!];
-        addWaiting(state, challengeLoser);
-        holdPlayers(state, challengeWinner);
+        if (!state.pendingChallengeWinners) {
+          const challengeWinner = match.teams[match.winner!] as [string, string];
+          const challengeLoser = match.teams[1 - match.winner!];
+          state.pendingChallengeWinners = [...challengeWinner];
+          addWaiting(state, challengeLoser);
+          holdPlayers(state, challengeWinner);
+
+          // Start one fresh Challenge Court game from the queue. Its result cannot
+          // replace the challengers already waiting for Championship Court.
+          const championship = matchFor(state, state.currentRound.championshipMatchId);
+          const nextGroup = championship?.status === "playing" ? takeFour(state.queue, state.players) : null;
+          if (nextGroup) {
+            state.queue = nextGroup.queue;
+            const nextChallenge = createMatch(state, "challenge", state.oneTrueKing === true
+              ? makeFreshTeams(nextGroup.ids, state.players) : makeTeams(nextGroup.ids, state.players), now);
+            state.currentRound.challengeMatchId = nextChallenge.id;
+          }
+        } else {
+          // Do not accumulate another set of waiting challengers or start another game.
+          returnChallengePlayers(state, match);
+        }
       }
       resolveRound(state, now);
       break;
