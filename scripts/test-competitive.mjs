@@ -83,6 +83,7 @@ const independentChallenge = independent.matches.find((match) => match.id === in
 independent = applyCompetitiveAction(independent, {
   type: "finishMatch", matchId: independentChallenge.id, scoreA: 11, scoreB: 8,
 }, now + 3);
+const promotedChallengers = [...independent.pendingChallengeWinners];
 independent = applyCompetitiveAction(independent, {
   type: "finishMatch", matchId: independentChampionship.id, scoreA: 11, scoreB: 8,
 }, now + 4);
@@ -91,8 +92,7 @@ assert.ok(independent.currentRound?.championshipMatchId, "the next Championship 
 assert.equal(independent.currentRound?.challengeMatchId, undefined, "Challenge Court remains idle when the queue is short");
 assert.equal(independent.matches.find((match) => match.id === independent.currentRound.championshipMatchId)?.status, "playing");
 const independentChampionshipMatch = independent.matches.find((match) => match.id === independent.currentRound.championshipMatchId);
-const promotedChallengers = independent.pendingChallengeWinners;
-assert.ok(promotedChallengers?.every((id) => independentChampionshipMatch.teams.flat().includes(id)),
+assert.ok(promotedChallengers.every((id) => independentChampionshipMatch.teams.flat().includes(id)),
   "the waiting challengers are promoted immediately");
 independent = applyCompetitiveAction(independent, { type: "addPlayers", names: ["Independent 9", "Independent 10", "Independent 11", "Independent 12"] }, now + 5);
 assert.ok(independent.currentRound?.challengeMatchId, "Challenge Court starts when four eligible players later join the queue");
