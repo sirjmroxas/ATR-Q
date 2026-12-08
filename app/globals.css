@@ -315,3 +315,21 @@
 @media(max-width:430px){.home-page{padding:0 18px}.home-header{height:80px}.home-brand img{width:47px;height:47px}.home-brand strong{font-size:29px}.home-kicker{font-size:8px;letter-spacing:1px}.home-intro h1{font-size:47px}.home-choice{padding:21px;min-height:137px}}
 
 .trivia-scope{display:inline-flex;align-items:center;margin-left:auto;padding:4px 8px;border-radius:999px;font-size:.62rem;line-height:1;font-weight:800;letter-spacing:.08em;background:#dce6f3;color:#23466f}.trivia-scope.all-time{background:#e4edb8;color:#40551b}.courtside-trivia h2{justify-content:flex-start}
+
+
+/* Admin session creation: clear, full-card radio choices. */
+.session-type-field{border:0;padding:0;margin:0 0 18px;min-width:0}
+.session-type-field legend{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:9px}
+.session-type-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.session-type-option{position:relative;display:flex;align-items:center;gap:12px;min-width:0;min-height:76px;padding:13px 14px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);cursor:pointer;transition:border-color .15s ease,background .15s ease,box-shadow .15s ease}
+.session-type-option input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}
+.session-type-option-copy{display:grid;gap:4px;min-width:0;flex:1}
+.session-type-option-copy strong{font-size:13px;font-weight:650;line-height:1.35}
+.session-type-option-copy small{font-size:11px;line-height:1.45;color:#8392a5}
+.session-type-indicator{width:18px;height:18px;flex:0 0 18px;border:1.5px solid #aab7c7;border-radius:50%;display:grid;place-items:center}
+.session-type-indicator:after{content:"";width:8px;height:8px;border-radius:50%;background:transparent}
+.session-type-option:has(input:checked){border-color:var(--primary);background:#f2f6fc;box-shadow:inset 0 0 0 1px var(--primary)}
+.session-type-option:has(input:checked) .session-type-indicator{border-color:var(--primary)}
+.session-type-option:has(input:checked) .session-type-indicator:after{background:var(--primary)}
+.session-type-option:has(input:focus-visible){outline:3px solid #80a5df;outline-offset:3px}
+@media(max-width:430px){.session-type-options{grid-template-columns:1fr}.session-type-option{min-height:68px}}
