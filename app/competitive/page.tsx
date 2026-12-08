@@ -160,7 +160,7 @@ export default function CompetitivePage() {
         <span className="competitive-net-vs">VS</span>
       </div>
       {isCompleted ? <div className="competitive-court-note"><strong>Final score</strong><span>{match.scoreA} – {match.scoreB}</span></div> : <>
-        <div className="competitive-court-note">{oneTrueKing ? (state?.kingId ? "The King faces their previous partner with fresh partners" : match.round === 2 ? "Title qualification · winners become co-kings" : match.round === 3 ? "Coronation · winner becomes the first King" : "Opening qualification") : (isChampionship ? "Defending pair vs challengers" : "Next four from the queue") }</div>
+        <div className="competitive-court-note">{oneTrueKing ? (state?.kingId ? "The King faces their previous partner with fresh partners" : match.round === 2 ? "Title qualification · winners advance from both courts" : match.round === 3 ? "Coronation · co-kings split with promoted challengers" : "King defense · court winners advance") : (isChampionship ? "Defending pair vs challengers" : "Next four from the queue") }</div>
         {isOrganizer && <button className="competitive-button competitive-record-winner" disabled={busy} onClick={() => openWinnerModal(match)}>Record winner</button>}
       </>}
     </article>;
@@ -186,7 +186,7 @@ export default function CompetitivePage() {
       <section className="competitive-card"><h2>Live courts</h2>
         {currentMatches.length ? <div className="competitive-courts">{currentMatches.map((match, index) => matchCard(match, index))}</div> :
           <div className="competitive-muted">{state.phase === "waiting" ? "Check in at least eight players, then start the opening round." :
-            state.phase === "awaiting_players" ? (state.oneTrueKing === true && state.roundNumber >= 2 ? "Waiting for six queue players: two fresh Championship partners and four Challenge Court players." : "The winners are waiting for four more queue players before the next synchronized round.") :
+            state.phase === "awaiting_players" ? (state.oneTrueKing === true && state.roundNumber >= 2 ? "Waiting for four queue players to fill the Challenge Court." : "The winners are waiting for four more queue players before the next synchronized round.") :
             state.phase === "ended" ? "This Competitive session has ended." : "Waiting for the current round to resolve."}</div>}
         {state.phase === "awaiting_players" && state.defendingPair && state.challengerPair &&
           <div className="competitive-success" style={{ marginTop: 14 }}>Championship pair: {state.defendingPair.map((id) => playerById.get(id)?.name).join(" & ")} · Challengers: {state.challengerPair.map((id) => playerById.get(id)?.name).join(" & ")}</div>}
@@ -200,7 +200,7 @@ export default function CompetitivePage() {
           <span className="competitive-queue-status">Waiting</span>
         </div>)}
         {!queuePlayers.length && <div className="competitive-queue-empty"><span className="competitive-muted">Nobody waiting right now.</span></div>}
-      </div>{state.phase === "awaiting_players" && <p className="competitive-muted" style={{ marginTop: 12 }}>{state.oneTrueKing === true && state.roundNumber >= 2 ? "Six eligible players are needed: two fresh Championship partners and four Challenge Court players." : "Four eligible players are needed to start the next round."}</p>}
+      </div>{state.phase === "awaiting_players" && <p className="competitive-muted" style={{ marginTop: 12 }}>{state.oneTrueKing === true && state.roundNumber >= 2 ? "Four eligible players are needed for the Challenge Court; Championship winners and promoted challengers return automatically." : "Four eligible players are needed to start the next round."}</p>}
       <div className="competitive-muted" style={{ marginTop: 14 }}>{state.players.length} checked in · {state.players.filter((player) => player.status === "playing").length} on court</div></section>
     </div>
     <section className="competitive-card competitive-history-card" style={{ marginTop: 18 }}><details className="competitive-history-disclosure"><summary><h2>Match history</h2><span className="competitive-history-toggle"><span className="competitive-history-show">Show history</span><span className="competitive-history-hide">Hide history</span></span></summary><div className="competitive-history">
