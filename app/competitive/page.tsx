@@ -46,7 +46,7 @@ export default function CompetitivePage() {
       .then((data) => setMembers(data.members || [])).catch(() => setMembers([]));
   }, [sessionId, token]);
   const playerById = useMemo(() => new Map((state?.players || []).map((player) => [player.id, player])), [state]);
-  const queuePlayers = (state?.queue || []).map((id) => playerById.get(id)).filter((player) => !!player);
+  const queuePlayers = (state?.queue || []).map((id) => playerById.get(id)).filter((player): player is NonNullable<typeof player> => !!player);
   const currentMatches = useMemo(() => {
     if (!state?.currentRound) return [];
     return [state.matches.find((match) => match.id === state.currentRound?.championshipMatchId),
