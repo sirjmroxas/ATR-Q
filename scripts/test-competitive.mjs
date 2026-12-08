@@ -34,8 +34,7 @@ assert.equal(legacy.roundNumber, 3);
 assert.ok(legacy.defendingPair);
 assert.ok(legacy.challengerPair);
 
-// One True King: opening winners qualify, Round 2 establishes co-kings,
-// Round 3 crowns one of them, and subsequent wins rotate the former partner.
+// One True King: winners from both courts advance; both losing teams return to queue.
 let state = createCompetitiveState("one-true-king", "One True King test", now);
 state = applyCompetitiveAction(state, { type: "addPlayers", names: Array.from({ length: 24 }, (_, i) => "Player " + (i + 1)) }, now + 1);
 state = applyCompetitiveAction(state, { type: "start" }, now + 2);
@@ -45,30 +44,55 @@ const openingChamp = state.matches.find((match) => match.id === opening.champion
 const openingChallenge = state.matches.find((match) => match.id === opening.challengeMatchId);
 const openingChampWinner = openingChamp.teams[0];
 const openingChallengeWinner = openingChallenge.teams[1];
+const openingChampLoser = openingChamp.teams[1];
+const openingChallengeLoser = openingChallenge.teams[0];
 state = finishRound(state, 0, 1, now + 3);
 assert.equal(state.roundNumber, 2);
 assert.equal(state.kingId, undefined, "no King is shown during Round 2");
-const qualification = state.matches.find((match) => match.id === state.currentRound.championshipMatchId);
-assert.ok(qualification.teams.every((team) => team.some((id) => openingChampWinner.includes(id)) && team.some((id) => openingChallengeWinner.includes(id))),
-  "Round 2 crosses the two opening-court winning pairs");
+assert.ok(openingChampWinner.every((id) => state.matches.find((m) => m.id === state.currentRound.championshipMatchId).teams.flat().includes(id)));
+assert.ok(openingChallengeWinner.every((id) => state.matches.find((m) => m.id === state.currentRound.championshipMatchId).teams.flat().includes(id)),
+  "Round 2 promotes Challenge Court winners into Championship Court");
+assert.ok([...openingChampLoser, ...openingChallengeLoser].every((id) => state.queue.includes(id)), "both opening-round losing teams return to queue");
+
+const round2 = state.currentRound;
+const round2Champ = state.matches.find((match) => match.id === round2.championshipMatchId);
+const round2Challenge = state.matches.find((match) => match.id === round2.challengeMatchId);
+const round2ChampWinner = round2Champ.teams[1];
+const round2ChallengeWinner = round2Challenge.teams[0];
+const round2ChallengeLoser = round2Challenge.teams[1];
 state = finishRound(state, 1, 0, now + 6);
 assert.equal(state.roundNumber, 3);
+assert.equal(state.kingId, undefined, "no King is crowned until the coronation match finishes");
 const coKings = state.coKings;
 assert.equal(coKings.length, 2);
 const coronation = state.matches.find((match) => match.id === state.currentRound.championshipMatchId);
-assert.ok(coronation.teams[0].some((id) => coKings.includes(id)));
-assert.ok(coronation.teams[1].some((id) => coKings.includes(id)));
-assert.notEqual(coronation.teams[0].find((id) => coKings.includes(id)), coronation.teams[1].find((id) => coKings.includes(id)));
+assert.ok(coKings.every((id) => coronation.teams.flat().includes(id)));
+assert.ok(round2ChallengeWinner.every((id) => coronation.teams.flat().includes(id)),
+  "Round 2 Challenge Court winners are promoted into the coronation match");
+assert.ok(coronation.teams.every((team) => team.some((id) => coKings.includes(id)) && team.some((id) => round2ChallengeWinner.includes(id))),
+  "co-kings split and each receive a promoted Challenge Court partner");
+assert.ok(round2ChallengeLoser.every((id) => state.queue.includes(id)), "Challenge Court losers return to queue");
+
+const coronationChallenge = state.matches.find((match) => match.id === state.currentRound.challengeMatchId);
+const coronationChallengeWinner = coronationChallenge.teams[1];
+const coronationChallengeLoser = coronationChallenge.teams[0];
 state = finishRound(state, 0, 1, now + 9);
-const firstKing = coKings[0];
+const firstKing = coKings.find((id) => coronation.teams[0].includes(id));
 assert.equal(state.kingId, firstKing);
-assert.equal(state.kingPreviousPartnerId, coKings[1]);
 assert.equal(state.kingVictories, 1, "coronation is the King's first victory");
 assert.equal(state.roundNumber, 4);
+assert.ok(state.kingPreviousPartnerId && coronation.teams[0].includes(state.kingPreviousPartnerId));
 let titleMatch = state.matches.find((match) => match.id === state.currentRound.championshipMatchId);
 assert.ok(titleMatch.teams[0].includes(state.kingId));
 assert.ok(titleMatch.teams[1].includes(state.kingPreviousPartnerId));
+assert.ok(coronationChallengeWinner.every((id) => titleMatch.teams.flat().includes(id)),
+  "the next Challenge Court winners are promoted alongside the Championship winners");
+assert.ok(coronationChallengeLoser.every((id) => state.queue.includes(id)), "Challenge Court losers return to queue");
+
 const previousKingPartner = state.kingPreviousPartnerId;
+const round4Challenge = state.matches.find((match) => match.id === state.currentRound.challengeMatchId);
+const round4ChallengeWinner = round4Challenge.teams[0];
+const round4ChallengeLoser = round4Challenge.teams[1];
 state = finishRound(state, 0, 0, now + 12);
 assert.equal(state.kingId, firstKing, "the King retains the crown after a successful defense");
 assert.equal(state.kingVictories, 2);
@@ -77,6 +101,9 @@ assert.notEqual(state.kingPreviousPartnerId, previousKingPartner, "the next oppo
 titleMatch = state.matches.find((match) => match.id === state.currentRound.championshipMatchId);
 assert.ok(titleMatch.teams[0].includes(state.kingId));
 assert.ok(titleMatch.teams[1].includes(state.kingPreviousPartnerId));
+assert.ok(round4ChallengeWinner.every((id) => titleMatch.teams.flat().includes(id)), "Challenge Court winners continue advancing");
+assert.ok(round4ChallengeLoser.every((id) => state.queue.includes(id)), "Challenge Court losers continue returning to queue");
+
 const newKing = state.kingPreviousPartnerId;
 const crownChangeMatch = state.matches.find((match) => match.id === state.currentRound.championshipMatchId);
 state = finishRound(state, 1, 1, now + 15);
