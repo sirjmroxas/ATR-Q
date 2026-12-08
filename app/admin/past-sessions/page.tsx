@@ -23,6 +23,7 @@ export default function PastSessionsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +59,7 @@ export default function PastSessionsPage() {
     const token = sessionStorage.getItem('atr-club-token') || '';
     if (!token) { setError('Organizer access is missing or has expired. Unlock organizer access and try again.'); return; }
     setDeletingId(session.id);
-    setError('');
+    setDeleteError('');
     try {
       const response = await fetch('/api/admin/past-sessions', {
         method: 'POST',
@@ -69,7 +70,7 @@ export default function PastSessionsPage() {
       if (!response.ok) throw new Error(data.error || 'Unable to delete this session.');
       setSessions(current => current.filter(item => item.id !== session.id));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to delete this session.');
+      setDeleteError(cause instanceof Error ? cause.message : 'Unable to delete this session.');
     } finally {
       setDeletingId(null);
     }
@@ -93,6 +94,7 @@ export default function PastSessionsPage() {
           <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.7, marginTop: 9 }}>Choose an ended session to review its matches, participation, and player mix. Deleted sessions are excluded from the archive and club statistics, but their records remain in the database.</p>
         </div>
 
+        {deleteError && <div role="alert" className="demo-notice" style={{ marginBottom: 16, background: '#fff1f0', borderColor: '#f0d2ce', color: '#91443c' }}>{deleteError}</div>}
         {loading ? <div className="home-empty">Loading past sessions…</div> : error ? (
           <div role="alert" className="demo-notice" style={{ background: '#fff1f0', borderColor: '#f0d2ce', color: '#91443c' }}>
             <p>{error}</p><a className="home-back" href="/">Return to organizer workspace</a>
