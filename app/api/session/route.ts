@@ -164,6 +164,6 @@ export async function POST(request:Request){
    const dropins=Array.isArray(action.names)?action.names.map(String):[];
    action={...action,names:[...dropins,...roster.results.map(m=>m.display_name||m.name)],memberIds:[...dropins.map(()=>''),...roster.results.map(m=>m.id)],photos:[...dropins.map(()=>''),...roster.results.map(m=>m.photo||'')]};
   }
-  const s=applyAction(JSON.parse(row.payload),action);const updated=await db.prepare('UPDATE sessions SET payload=?,revision=? WHERE id=? AND revision=?').bind(JSON.stringify(s),s.revision,id,row.revision).run();if(!updated.meta.changes)return json({error:'Session changed. Refresh and try again.'},409);return json({session:await withRealNames(db,s),serverTime:Date.now()});
+  const s=applyAction(JSON.parse(row.payload),action);const updated=await db.prepare('UPDATE sessions SET payload=?,revision=? WHERE id=? AND revision=? AND deleted_at IS NULL').bind(JSON.stringify(s),s.revision,id,row.revision).run();if(!updated.meta.changes)return json({error:'Session changed. Refresh and try again.'},409);return json({session:await withRealNames(db,s),serverTime:Date.now()});
  }catch(error){return json({error:error instanceof Error&&!(error.message.includes('D1')||error.message.includes('SQL'))?error.message:'The session could not be updated. Please try again.'},400);}
 }
