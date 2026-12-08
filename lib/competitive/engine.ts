@@ -58,9 +58,17 @@ function makeTeams(ids: string[], players: CompetitivePlayer[]): [string[], stri
   const random = shuffle(ids);
   return [random.slice(0, 2), random.slice(2, 4)];
 }
-function makeFreshTeams(ids: string[]): [string[], string[]] {
+function makeFreshTeams(ids: string[], players: CompetitivePlayer[]): [string[], string[]] {
   const [a, b, c, d] = shuffle(ids);
-  return [[a, b], [c, d]];
+  const options: [string[], string[]][] = [
+    [[a, b], [c, d]], [[a, c], [b, d]], [[a, d], [b, c]],
+  ];
+  const byId = new Map(players.map((player) => [player.id, player]));
+  const fresh = options.filter((teams) => teams.every((team) => {
+    const [first, second] = team;
+    return byId.get(first)?.lastPartnerId !== second && byId.get(second)?.lastPartnerId !== first;
+  }));
+  return (fresh.length ? shuffle(fresh)[0] : options[0]);
 }
 function makeCrossedTeams(first: [string, string], second: [string, string]): [string[], string[]] {
   return Math.random() < 0.5 ? [[first[0], second[0]], [first[1], second[1]]] :
@@ -76,6 +84,8 @@ function addWaiting(state: CompetitiveState, ids: string[]) {
   }
 }
 function holdPlayers(state: CompetitiveState, ids: string[]) {
+  const held = new Set(ids);
+  state.queue = state.queue.filter((id) => !held.has(id));
   for (const id of ids) { const player = playerFor(state, id); if (player) player.status = "held"; }
 }
 function returnChallengePlayers(state: CompetitiveState, match: CompetitiveMatch) {
@@ -84,12 +94,16 @@ function returnChallengePlayers(state: CompetitiveState, match: CompetitiveMatch
 function createMatch(state: CompetitiveState, court: CompetitiveMatch["court"], teams: [string[], string[]], now: number) {
   const match: CompetitiveMatch = { id: crypto.randomUUID(), round: state.roundNumber, court, teams, status: "playing", startedAt: now };
   state.matches.push(match);
-  for (const id of teams.flat()) { const player = playerFor(state, id); if (player) player.status = "playing"; }
+  for (const team of teams) {
+    for (const id of team) {
+      const player = playerFor(state, id);
+      if (player) { player.status = "playing"; player.lastPartnerId = team.find((partnerId) => partnerId !== id); }
+    }
+  }
   return match;
 }
-function startOneTrueKingRound(state: CompetitiveState, now: number) {
-  if (state.roundNumber === 1) return;
-  if (state.roundNumber === 2) {
+function startNextOneTrueKingRound(state: CompetitiveState, now: number) {
+  if (state.roundNumber === 1) {
     if (!state.titleContenders) { state.phase = "awaiting_players"; return; }
     const group = takeFour(state.queue, state.players);
     if (!group) { state.phase = "awaiting_players"; return; }
@@ -98,30 +112,9 @@ function startOneTrueKingRound(state: CompetitiveState, now: number) {
     const first: [string, string] = [state.titleContenders[0], state.titleContenders[1]];
     const second: [string, string] = [state.titleContenders[2], state.titleContenders[3]];
     const championship = createMatch(state, "championship", makeCrossedTeams(first, second), now);
-    const challenge = createMatch(state, "challenge", makeFreshTeams(group.ids), now);
+    const challenge = createMatch(state, "challenge", makeFreshTeams(group.ids, state.players), now);
     state.currentRound = { championshipMatchId: championship.id, challengeMatchId: challenge.id };
     state.phase = "active";
-    return;
-  }
-  const kingId = state.kingId;
-  const previousPartnerId = state.kingPreviousPartnerId;
-  if (!kingId || !previousPartnerId) { state.phase = "awaiting_players"; return; }
-  const partners = takePlayers(state.queue, state.players, 2);
-  if (!partners) { state.phase = "awaiting_players"; return; }
-  const challengeGroup = takeFour(partners.queue, state.players);
-  if (!challengeGroup) { state.phase = "awaiting_players"; return; }
-  state.queue = challengeGroup.queue;
-  const [freshA, freshB] = partners.ids;
-  state.roundNumber += 1;
-  const championship = createMatch(state, "championship", [[kingId, freshA], [previousPartnerId, freshB]], now);
-  const challenge = createMatch(state, "challenge", makeFreshTeams(challengeGroup.ids), now);
-  state.currentRound = { championshipMatchId: championship.id, challengeMatchId: challenge.id };
-  state.phase = "active";
-}
-function startNextOneTrueKingRound(state: CompetitiveState, now: number) {
-  if (state.roundNumber === 1) {
-    if (!state.titleContenders) { state.phase = "awaiting_players"; return; }
-    startOneTrueKingRound(state, now);
     return;
   }
   if (state.roundNumber === 2) {
@@ -134,12 +127,24 @@ function startNextOneTrueKingRound(state: CompetitiveState, now: number) {
     if (!kingA || !kingB) { state.phase = "awaiting_players"; return; }
     state.roundNumber = 3;
     const championship = createMatch(state, "championship", [[kingA, partners.ids[0]], [kingB, partners.ids[1]]], now);
-    const challenge = createMatch(state, "challenge", makeFreshTeams(challengeGroup.ids), now);
+    const challenge = createMatch(state, "challenge", makeFreshTeams(challengeGroup.ids, state.players), now);
     state.currentRound = { championshipMatchId: championship.id, challengeMatchId: challenge.id };
     state.phase = "active";
     return;
   }
-  startOneTrueKingRound(state, now);
+  const kingId = state.kingId;
+  const previousPartnerId = state.kingPreviousPartnerId;
+  if (!kingId || !previousPartnerId) { state.phase = "awaiting_players"; return; }
+  const partners = takePlayers(state.queue, state.players, 2);
+  if (!partners) { state.phase = "awaiting_players"; return; }
+  const challengeGroup = takeFour(partners.queue, state.players);
+  if (!challengeGroup) { state.phase = "awaiting_players"; return; }
+  state.queue = challengeGroup.queue;
+  state.roundNumber += 1;
+  const championship = createMatch(state, "championship", [[kingId, partners.ids[0]], [previousPartnerId, partners.ids[1]]], now);
+  const challenge = createMatch(state, "challenge", makeFreshTeams(challengeGroup.ids, state.players), now);
+  state.currentRound = { championshipMatchId: championship.id, challengeMatchId: challenge.id };
+  state.phase = "active";
 }
 function startNextLegacyRound(state: CompetitiveState, now: number) {
   if (!state.defendingPair || !state.challengerPair) { state.phase = "awaiting_players"; return; }
@@ -176,8 +181,6 @@ function resolveOneTrueKingRound(state: CompetitiveState, championship: Competit
   if (championship.round === 1) {
     addWaiting(state, champLoser);
     holdPlayers(state, champWinner);
-    state.titleContenders = [...champWinner, ...champWinner] as [string, string, string, string];
-    // The other opening-court winner is supplied by the Challenge Court result below.
     const challengeWinner = challenge.teams[challenge.winner!] as [string, string];
     state.titleContenders = [...champWinner, ...challengeWinner];
     holdPlayers(state, challengeWinner);
