@@ -333,3 +333,14 @@
 .session-type-option:has(input:checked) .session-type-indicator:after{background:var(--primary)}
 .session-type-option:has(input:focus-visible){outline:3px solid #80a5df;outline-offset:3px}
 @media(max-width:430px){.session-type-options{grid-template-columns:1fr}.session-type-option{min-height:68px}}
+
+.home-session-entry{display:flex;align-items:stretch;gap:8px;min-width:0}
+.home-session-entry-link{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1;min-width:0;padding:14px;border:1px solid var(--line);border-radius:8px;background:#f8fafc;color:inherit;text-decoration:none}
+.home-session-entry-link>span{display:grid;gap:5px;min-width:0}
+.home-session-entry-link strong{font-size:14px;overflow-wrap:anywhere}
+.home-session-entry-link small{font-size:11px;color:var(--muted);line-height:1.5}
+.home-session-entry-link b{font-size:20px;color:var(--primary)}
+.home-session-delete{display:inline-flex;align-items:center;justify-content:center;gap:6px;align-self:center;flex:0 0 auto;padding:9px 11px;border:1px solid #e3b8b5;border-radius:7px;background:#fff;color:#9b3932;font-size:12px;font-weight:650;cursor:pointer}
+.home-session-delete:disabled{opacity:.55;cursor:wait}
+.home-session-entry-link:hover{border-color:var(--primary);background:#f1f5fa}
+@media(max-width:520px){.home-session-entry{align-items:stretch;flex-direction:column}.home-session-delete{align-self:flex-end}}
