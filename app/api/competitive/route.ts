@@ -65,6 +65,11 @@ export async function POST(request: Request) {
     const updated = await env.DB.prepare("UPDATE competitive_sessions SET payload=?,revision=?,updated_at=? WHERE session_id=? AND revision=?")
       .bind(JSON.stringify(next), next.revision, next.updatedAt, sessionId, row.revision).run();
     if (!updated.meta.changes) return json({ error: "Competitive changed. Refresh and try again." }, 409);
+    if (action.type === "endSession") {
+      const parent = JSON.parse(session.payload) as Record<string, unknown>;
+      parent.endedAt = next.endedAt ?? Date.now();
+      await env.DB.prepare("UPDATE sessions SET payload=? WHERE id=?").bind(JSON.stringify(parent), sessionId).run();
+    }
     return json({ state: next, serverTime: Date.now() });
   } catch (cause) {
     const message = cause instanceof Error && !cause.message.includes("SQL") && !cause.message.includes("D1") ? cause.message : "The Competitive session could not be updated.";
