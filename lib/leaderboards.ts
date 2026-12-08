@@ -394,7 +394,7 @@ export function globalLeaderboards(
   if (mostGamesOverall?.games) {
     trivia.push({
       id: 'most-games-overall',
-      title: 'Game Machine',
+      title: 'Palong palo yarn?',
       detail: `${mostGamesOverall.name} has played ${mostGamesOverall.games} games across completed sessions.`,
     });
   }
@@ -403,7 +403,7 @@ export function globalLeaderboards(
   if (netWinsLeader.length) {
     trivia.push({
       id: 'net-wins',
-      title: 'Classic Champion',
+      title: 'The champ is here!',
       detail: netWinsLeader.map(row => `${row.name} (${row.netWins > 0 ? '+' : ''}${row.netWins} net wins)`).join(' · '),
     });
   }
@@ -412,7 +412,7 @@ export function globalLeaderboards(
   if (winPercentageLeader.length) {
     trivia.push({
       id: 'win-percentage',
-      title: 'Win% Leader',
+      title: 'All I do is win win win',
       detail: winPercentageLeader.map(row => `${row.name} (${(row.winPercentage * 100).toFixed(1)}% across ${row.games} games)`).join(' · '),
     });
   }
@@ -421,7 +421,7 @@ export function globalLeaderboards(
   if (dynamicDuoLeaders.length) {
     trivia.push({
       id: 'dynamic-duo',
-      title: 'Dynamic Duo',
+      title: 'Tag Team Champions of the world',
       detail: dynamicDuoLeaders.map(row =>
         `${row.names[0]} and ${row.names[1]} have played ${row.games} games together with a ${(row.winPercentage * 100).toFixed(1)}% win rate.`
       ).join(' '),
