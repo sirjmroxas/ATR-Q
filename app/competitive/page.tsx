@@ -31,8 +31,13 @@ export default function CompetitivePage() {
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(0);
   const [modal, setModal] = useState<ModalType>(null);
+  const [shareNotice, setShareNotice] = useState("");
   const isOrganizer = !!token && !playerView;
   const playerUrl = typeof window !== "undefined" && sessionId ? `${window.location.origin}/competitive?session=${encodeURIComponent(sessionId)}&view=board` : "";
+  async function copyPlayerLink() {
+    try { await navigator.clipboard.writeText(playerUrl); setShareNotice("Player link copied."); }
+    catch { setShareNotice("Select and copy the player link above."); }
+  }
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setSessionId(params.get("session") || "");
@@ -176,9 +181,9 @@ export default function CompetitivePage() {
   if (!sessionId) return <main className="competitive-page"><div className="competitive-shell"><p>Missing session link.</p><a href="/">Return home</a></div></main>;
   if (!state) return <main className="competitive-page"><div className="competitive-shell"><h1>Competitive</h1><p>{error || "Loading the courts…"}</p></div></main>;
   return <main className="competitive-page"><div className="competitive-shell">
-    <header className="competitive-header"><a className="competitive-brand" href="/"><img src="/atherton-footer-crest.png" alt="" /><span><small>ATHERTON PICKLEBALL CLUB</small><strong>{state.title}</strong></span></a><span className="competitive-kicker">COMPETITIVE · KING OF THE COURT</span></header>
+    <header className="competitive-header"><a className="competitive-brand" href="/"><img src="/atherton-footer-crest.png" alt="" /><span><small>ATHERTON PICKLEBALL CLUB</small><strong>{state.title}</strong></span></a><span className="competitive-kicker">{playerView ? "LIVE PLAYER VIEW · READ ONLY" : "COMPETITIVE · KING OF THE COURT"}</span></header>
     <section className="competitive-intro"><div><span className="eyebrow">TWO COURTS. ONE LADDER.</span><h1>King of the Court</h1><p>{state.oneTrueKing === true ? "Qualify, crown one King, then defend the title with a new partner every round." : "Championship winners defend. Challenge winners advance. Both courts move together."}</p></div>
-      {isOrganizer && <div className="competitive-intro-actions"><button className="competitive-button secondary" onClick={() => setModal("share")}><QrCode size={16}/>Share player view</button><button className="competitive-button" onClick={() => void openCheckin()} disabled={busy}><UserPlus size={16}/>Check in players</button>{state.oneTrueKing !== true && <button className="competitive-button secondary" onClick={() => { setError(""); setFirstLink(""); setSecondLink(""); setModal("link"); }} disabled={busy}><Users size={16}/>Link players</button>}</div>}
+      {isOrganizer && <div className="competitive-intro-actions"><button className="competitive-button secondary" onClick={() => { setShareNotice(""); setModal("share"); }}><QrCode size={16}/>Share player view</button><button className="competitive-button" onClick={() => void openCheckin()} disabled={busy}><UserPlus size={16}/>Check in players</button>{state.oneTrueKing !== true && <button className="competitive-button secondary" onClick={() => { setError(""); setFirstLink(""); setSecondLink(""); setModal("link"); }} disabled={busy}><Users size={16}/>Link players</button>}</div>}
     </section>
     {isOrganizer && state.phase === "waiting" && <section className="competitive-mode-setting">
       <label><input type="checkbox" checked={state.oneTrueKing === true} disabled={busy} onChange={(event) => void mutate({ type: "setOneTrueKing", enabled: event.target.checked })}/><span><strong>One True King</strong><small>Individual crown and victory count. Turn off to use the original team-based format.</small></span></label>
@@ -227,7 +232,8 @@ export default function CompetitivePage() {
         <p>Players can scan this QR code or open the link to follow the courts, waiting queue, King, and match history. The view refreshes automatically and has no organizer controls.</p>
         <div className="competitive-share-qr"><QR url={playerUrl} size={260}/></div>
         <label className="competitive-share-link">Player link<input readOnly value={playerUrl} onFocus={(event) => event.currentTarget.select()}/></label>
-        <button className="competitive-button competitive-share-copy" type="button" onClick={() => { void navigator.clipboard.writeText(playerUrl).then(() => setError("Player link copied.")).catch(() => setError("Select and copy the link above.")); }}><Copy size={16}/>Copy player link</button>
+        <button className="competitive-button competitive-share-copy" type="button" onClick={() => void copyPlayerLink()}><Copy size={16}/>Copy player link</button>
+        {shareNotice && <p className="competitive-share-notice" role="status">{shareNotice}</p>}
         <a className="competitive-share-open" href={playerUrl} target="_blank" rel="noreferrer">Open player view <ExternalLink size={15}/></a>
       </> : modal === "winner" ? <>
         <span className="competitive-modal-eyebrow">MATCH RESULT</span><h2 id="competitive-modal-title">Record winner</h2>
