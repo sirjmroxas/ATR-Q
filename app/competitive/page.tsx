@@ -135,6 +135,8 @@ export default function CompetitivePage() {
   function matchCard(match: CompetitiveMatch, index: number) {
     const isChampionship = match.court === "championship";
     const isCompleted = match.status === "completed";
+    const oneTrueKing = state?.oneTrueKing === true;
+    const legacyDefender = !oneTrueKing && isChampionship && match.round > 1;
     return <article className={"competitive-court " + (isChampionship ? "championship" : "challenge")} key={match.id}>
       <div className="competitive-court-top">
         <div className="competitive-court-heading"><span className="competitive-court-number">{String(index + 1).padStart(2, "0")}</span><div className="competitive-court-title"><h3>{isChampionship && <Crown size={16} aria-hidden="true"/>}{isChampionship ? "Championship Court" : "Challenge Court"}</h3>{!isChampionship && <span className="competitive-court-role next">NEXT CHALLENGERS</span>}</div></div>
@@ -143,11 +145,11 @@ export default function CompetitivePage() {
       <div className="competitive-court-visual">
         <div className="competitive-court-lines"><span/><span/><span/></div>
         {match.teams.map((team, teamIndex) => <div className="competitive-court-team" key={teamIndex}>
-          <span className={"competitive-team-label " + (isChampionship && match.round > 1 && teamIndex === 0 ? "defending" : "")}>{isChampionship && match.round > 1 ? (teamIndex === 0 ? "DEFENDING CHAMPIONS" : "CHALLENGERS") : "TEAM " + (teamIndex === 0 ? "A" : "B")}</span>
+          <span className={"competitive-team-label " + ((legacyDefender && teamIndex === 0) || (oneTrueKing && !!state?.kingId && isChampionship && team.includes(state.kingId)) ? "defending" : "")}>{legacyDefender ? (teamIndex === 0 ? "DEFENDING CHAMPIONS" : "CHALLENGERS") : oneTrueKing && !!state?.kingId && isChampionship ? (team.includes(state.kingId) ? "THE KING" : "CHALLENGER") : "TEAM " + (teamIndex === 0 ? "A" : "B")}</span>
           {team.map((id) => {
-            const isDefendingPlayer = isChampionship && match.round > 1 && teamIndex === 0;
-            return <div className={"competitive-court-player " + (isDefendingPlayer ? "king" : "")} key={id}>
-              {isDefendingPlayer ? <span className="competitive-king-avatar">
+            const isKingPlayer = oneTrueKing ? isChampionship && id === state?.kingId : legacyDefender && teamIndex === 0;
+            return <div className={"competitive-court-player " + (isKingPlayer ? "king" : "")} key={id}>
+              {isKingPlayer ? <span className="competitive-king-avatar">
                 <Crown className="competitive-king-crown" size={14} aria-label="Defending champion" />
                 {playerAvatar(id)}
               </span> : playerAvatar(id)}
@@ -158,7 +160,7 @@ export default function CompetitivePage() {
         <span className="competitive-net-vs">VS</span>
       </div>
       {isCompleted ? <div className="competitive-court-note"><strong>Final score</strong><span>{match.scoreA} – {match.scoreB}</span></div> : <>
-        <div className="competitive-court-note">{isChampionship ? "Defending pair vs challengers" : "Next four from the queue"}</div>
+        <div className="competitive-court-note">{oneTrueKing ? (state?.kingId ? "The King faces their previous partner with fresh partners" : match.round === 2 ? "Title qualification · winners become co-kings" : match.round === 3 ? "Coronation · winner becomes the first King" : "Opening qualification") : (isChampionship ? "Defending pair vs challengers" : "Next four from the queue") }</div>
         {isOrganizer && <button className="competitive-button competitive-record-winner" disabled={busy} onClick={() => openWinnerModal(match)}>Record winner</button>}
       </>}
     </article>;
@@ -167,15 +169,24 @@ export default function CompetitivePage() {
   if (!state) return <main className="competitive-page"><div className="competitive-shell"><h1>Competitive</h1><p>{error || "Loading the courts…"}</p></div></main>;
   return <main className="competitive-page"><div className="competitive-shell">
     <header className="competitive-header"><a className="competitive-brand" href="/"><img src="/atherton-footer-crest.png" alt="" /><span><small>ATHERTON PICKLEBALL CLUB</small><strong>{state.title}</strong></span></a><span className="competitive-kicker">COMPETITIVE · KING OF THE COURT</span></header>
-    <section className="competitive-intro"><div><span className="eyebrow">TWO COURTS. ONE LADDER.</span><h1>King of the Court</h1><p>Championship winners defend. Challenge winners advance. Both courts move together.</p></div>
+    <section className="competitive-intro"><div><span className="eyebrow">TWO COURTS. ONE LADDER.</span><h1>King of the Court</h1><p>{state.oneTrueKing === true ? "Qualify, crown one King, then defend the title with a new partner every round." : "Championship winners defend. Challenge winners advance. Both courts move together."}</p></div>
       {isOrganizer && <div className="competitive-intro-actions"><button className="competitive-button" onClick={() => void openCheckin()} disabled={busy}><UserPlus size={16}/>Check in players</button><button className="competitive-button secondary" onClick={() => { setError(""); setFirstLink(""); setSecondLink(""); setModal("link"); }} disabled={busy}><Users size={16}/>Link players</button></div>}
     </section>
+    {isOrganizer && state.phase === "waiting" && <section className="competitive-mode-setting">
+      <label><input type="checkbox" checked={state.oneTrueKing === true} disabled={busy} onChange={(event) => void mutate({ type: "setOneTrueKing", enabled: event.target.checked })}/><span><strong>One True King</strong><small>Individual crown and victory count. Turn off to use the original team-based format.</small></span></label>
+    </section>}
+    {state.oneTrueKing === true && state.kingId && <section className="competitive-king-card" aria-label="Current King">
+      <div className="competitive-king-card-crown"><Crown size={18}/></div>
+      <div className="competitive-king-card-avatar">{playerAvatar(state.kingId)}</div>
+      <div className="competitive-king-card-info"><span className="competitive-king-card-eyebrow">ONE TRUE KING</span><strong>{playerById.get(state.kingId)?.name || "Current King"}</strong><small>Current champion</small></div>
+      <div className="competitive-king-card-record"><strong>{state.kingVictories || 1}</strong><span>VICTORIES</span></div>
+    </section>}
     {error && <div className="competitive-alert" role="alert">{error}</div>}
     <div className="competitive-grid">
       <section className="competitive-card"><h2>Live courts</h2>
         {currentMatches.length ? <div className="competitive-courts">{currentMatches.map((match, index) => matchCard(match, index))}</div> :
           <div className="competitive-muted">{state.phase === "waiting" ? "Check in at least eight players, then start the opening round." :
-            state.phase === "awaiting_players" ? "The winners are waiting for four more queue players before the next synchronized round." :
+            state.phase === "awaiting_players" ? (state.oneTrueKing === true && state.roundNumber >= 2 ? "Waiting for six queue players: two fresh Championship partners and four Challenge Court players." : "The winners are waiting for four more queue players before the next synchronized round.") :
             state.phase === "ended" ? "This Competitive session has ended." : "Waiting for the current round to resolve."}</div>}
         {state.phase === "awaiting_players" && state.defendingPair && state.challengerPair &&
           <div className="competitive-success" style={{ marginTop: 14 }}>Championship pair: {state.defendingPair.map((id) => playerById.get(id)?.name).join(" & ")} · Challengers: {state.challengerPair.map((id) => playerById.get(id)?.name).join(" & ")}</div>}
@@ -189,7 +200,7 @@ export default function CompetitivePage() {
           <span className="competitive-queue-status">Waiting</span>
         </div>)}
         {!queuePlayers.length && <div className="competitive-queue-empty"><span className="competitive-muted">Nobody waiting right now.</span></div>}
-      </div>{state.phase === "awaiting_players" && <p className="competitive-muted" style={{ marginTop: 12 }}>Four eligible players are needed to start the next round.</p>}
+      </div>{state.phase === "awaiting_players" && <p className="competitive-muted" style={{ marginTop: 12 }}>{state.oneTrueKing === true && state.roundNumber >= 2 ? "Six eligible players are needed: two fresh Championship partners and four Challenge Court players." : "Four eligible players are needed to start the next round."}</p>}
       <div className="competitive-muted" style={{ marginTop: 14 }}>{state.players.length} checked in · {state.players.filter((player) => player.status === "playing").length} on court</div></section>
     </div>
     <section className="competitive-card competitive-history-card" style={{ marginTop: 18 }}><details className="competitive-history-disclosure"><summary><h2>Match history</h2><span className="competitive-history-toggle"><span className="competitive-history-show">Show history</span><span className="competitive-history-hide">Hide history</span></span></summary><div className="competitive-history">

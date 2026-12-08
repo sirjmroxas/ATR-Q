@@ -1,7 +1,7 @@
 export type CompetitivePlayer = {
   id: string; memberId?: string; name: string; photo?: string;
   status: "waiting" | "playing" | "held" | "checkedOut";
-  linkedPartnerId?: string; joinedAt: number;
+  linkedPartnerId?: string; lastPartnerId?: string; joinedAt: number;
 };
 export type CompetitiveMatch = {
   id: string; round: number; court: "championship" | "challenge";
@@ -15,11 +15,18 @@ export type CompetitiveState = {
   players: CompetitivePlayer[]; queue: string[]; matches: CompetitiveMatch[];
   roundNumber: number; currentRound?: { championshipMatchId: string; challengeMatchId: string };
   defendingPair?: [string, string]; challengerPair?: [string, string];
+  oneTrueKing?: boolean;
+  titleContenders?: [string, string, string, string];
+  coKings?: [string, string];
+  kingId?: string;
+  kingPreviousPartnerId?: string;
+  kingVictories?: number;
 };
 export type CompetitiveAction =
   | { type: "addPlayers"; names: string[]; memberIds?: string[]; photos?: string[] }
   | { type: "linkPlayers"; firstId: string; secondId: string }
   | { type: "unlinkPlayer"; playerId: string }
+  | { type: "setOneTrueKing"; enabled: boolean }
   | { type: "start" }
   | { type: "finishMatch"; matchId: string; scoreA: number; scoreB: number }
   | { type: "endSession" };
