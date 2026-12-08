@@ -230,6 +230,10 @@ function resolveOneTrueKingRound(state: CompetitiveState, championship: Competit
     state.kingId = king;
     state.kingPreviousPartnerId = kingPartner;
     state.kingVictories = 1;
+    if ((state.longestKingVictories || 0) < 1) {
+      state.longestKingId = king;
+      state.longestKingVictories = 1;
+    }
     state.titleContenders = [...champWinner, ...challengeWinner] as [string, string, string, string];
     delete state.coKings;
   } else {
@@ -244,6 +248,10 @@ function resolveOneTrueKingRound(state: CompetitiveState, championship: Competit
     holdPlayers(state, [...champWinner, ...challengeWinner]);
     if (winnerHasKing) state.kingVictories = (state.kingVictories || 1) + 1;
     else state.kingVictories = 1;
+    if (state.kingVictories > (state.longestKingVictories || 0)) {
+      state.longestKingId = newKingId;
+      state.longestKingVictories = state.kingVictories;
+    }
     state.kingId = newKingId;
     state.kingPreviousPartnerId = newPreviousPartnerId;
     state.titleContenders = [...champWinner, ...challengeWinner] as [string, string, string, string];
