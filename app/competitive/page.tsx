@@ -182,7 +182,7 @@ export default function CompetitivePage() {
         <div>{state.pendingChallengeWinners.map((id) => <span key={id}>{playerAvatar(id)}<b>{playerById.get(id)?.name || "Player"}</b></span>)}</div>
       </div>}
       {isCompleted ? <div className="competitive-court-note"><strong>{challengeReady ? "Winners ready for Championship Court" : "Final score"}</strong><span>{match.scoreA} – {match.scoreB}</span></div> : <>
-        <div className="competitive-court-note">{oneTrueKing ? (state?.kingId ? "The King faces their previous partner with fresh partners" : match.round === 2 ? "Title qualification · winners advance from both courts" : match.round === 3 ? "Coronation · co-kings split with promoted challengers" : "King defense · court winners advance") : (isChampionship ? "Defending pair vs challengers" : "Next four from the queue") }</div>
+        <div className="competitive-court-note">{oneTrueKing ? (state?.kingId ? "" : match.round === 2 ? "Title qualification · winners advance from both courts" : match.round === 3 ? "Coronation · co-kings split with promoted challengers" : "King defense · court winners advance") : (isChampionship ? "Defending pair vs challengers" : "Next four from the queue") }</div>
         {isOrganizer && <button className="competitive-button competitive-record-winner" disabled={busy} onClick={() => openWinnerModal(match)}>Record winner</button>}
       </>}
     </article>;
