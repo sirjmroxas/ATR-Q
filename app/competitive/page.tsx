@@ -1,15 +1,19 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Search, X, UserPlus, Users } from "lucide-react";
 import "./competitive.css";
 import type { CompetitiveAction, CompetitiveState, CompetitiveMatch } from "../../lib/competitive/types";
 type MemberOption = { id: string; name: string; displayName: string; photo: string | null };
 type ApiData = { state?: CompetitiveState; members?: MemberOption[]; error?: string };
+type ModalType = "checkin" | "link" | null;
+const initials = (name: string) => name.split(/\s+/).map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 export default function CompetitivePage() {
   const [sessionId, setSessionId] = useState("");
   const [token, setToken] = useState("");
   const [state, setState] = useState<CompetitiveState | null>(null);
   const [members, setMembers] = useState<MemberOption[]>([]);
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
+  const [memberSearch, setMemberSearch] = useState("");
   const [names, setNames] = useState("");
   const [firstLink, setFirstLink] = useState("");
   const [secondLink, setSecondLink] = useState("");
@@ -17,6 +21,7 @@ export default function CompetitivePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(0);
+  const [modal, setModal] = useState<ModalType>(null);
   const isOrganizer = !!token;
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -39,12 +44,6 @@ export default function CompetitivePage() {
     const interval = window.setInterval(() => void refresh(), 5000);
     return () => window.clearInterval(interval);
   }, [sessionId, refresh]);
-  useEffect(() => {
-    if (!sessionId || !token) return;
-    void fetch("/api/members?checkin=1", { headers: { Authorization: "Bearer " + token } })
-      .then(async (response) => response.ok ? response.json() : Promise.reject())
-      .then((data) => setMembers(data.members || [])).catch(() => setMembers([]));
-  }, [sessionId, token]);
   const playerById = useMemo(() => new Map((state?.players || []).map((player) => [player.id, player])), [state]);
   const queuePlayers = (state?.queue || []).map((id) => playerById.get(id)).filter((player): player is NonNullable<typeof player> => !!player);
   const currentMatches = useMemo(() => {
@@ -53,8 +52,15 @@ export default function CompetitivePage() {
       state.matches.find((match) => match.id === state.currentRound?.challengeMatchId)]
       .filter((match): match is CompetitiveMatch => !!match);
   }, [state]);
+  const linkedPlayers = (state?.players || []).filter((player) => player.linkedPartnerId && player.id < player.linkedPartnerId);
+  const unlinkedWaiting = (state?.players || []).filter((player) => player.status === "waiting" && !player.linkedPartnerId && state?.queue.includes(player.id));
+  const filteredMembers = useMemo(() => {
+    const query = memberSearch.trim().toLocaleLowerCase();
+    return members.filter((member) => !query || member.displayName.toLocaleLowerCase().includes(query) || member.name.toLocaleLowerCase().includes(query))
+      .sort((a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name, undefined, { sensitivity: "base" }));
+  }, [members, memberSearch]);
   async function mutate(action: CompetitiveAction, success?: string) {
-    if (!state || !isOrganizer) return;
+    if (!state || !isOrganizer) return false;
     setBusy(true); setError("");
     try {
       const response = await fetch("/api/competitive", {
@@ -65,24 +71,41 @@ export default function CompetitivePage() {
       const data = await response.json() as ApiData;
       if (!response.ok || !data.state) throw new Error(data.error || "Unable to update Competitive.");
       setState(data.state); if (success) setError("");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update Competitive."); void refresh(); }
+      return true;
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update Competitive."); void refresh(); return false; }
     finally { setBusy(false); }
+  }
+  async function openCheckin() {
+    setError(""); setSelectedMembers([]); setNames(""); setMemberSearch(""); setModal("checkin");
+    if (!members.length) {
+      try {
+        const response = await fetch("/api/members?checkin=1", { headers: { Authorization: "Bearer " + token } });
+        if (!response.ok) throw new Error("Unable to load club members.");
+        const data = await response.json() as ApiData;
+        setMembers(data.members || []);
+      } catch { setMembers([]); }
+    }
   }
   async function addPlayers(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const dropins = names.split(/[\n,;]+/).map((name) => name.trim()).filter(Boolean);
     const selected = members.filter((member) => selectedMembers.includes(member.id));
-    await mutate({ type: "addPlayers",
+    const ok = await mutate({ type: "addPlayers",
       names: [...dropins, ...selected.map((member) => member.displayName || member.name)],
       memberIds: [...dropins.map(() => ""), ...selected.map((member) => member.id)],
       photos: [...dropins.map(() => ""), ...selected.map((member) => member.photo || "")] });
-    setNames(""); setSelectedMembers([]);
+    if (ok) { setNames(""); setSelectedMembers([]); setModal(null); }
+  }
+  async function linkPlayers(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const ok = await mutate({ type: "linkPlayers", firstId: firstLink, secondId: secondLink });
+    if (ok) { setFirstLink(""); setSecondLink(""); setModal(null); }
   }
   function playerAvatar(id: string) {
     const player = playerById.get(id);
     const name = player?.name || "Player";
     return <span className="competitive-avatar" aria-hidden="true">
-      {player?.photo ? <img src={player.photo} alt="" /> : name.split(/\s+/).map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase()}
+      {player?.photo ? <img src={player.photo} alt="" /> : initials(name)}
     </span>;
   }
   function matchCard(match: CompetitiveMatch, index: number) {
@@ -117,11 +140,11 @@ export default function CompetitivePage() {
   }
   if (!sessionId) return <main className="competitive-page"><div className="competitive-shell"><p>Missing session link.</p><a href="/">Return home</a></div></main>;
   if (!state) return <main className="competitive-page"><div className="competitive-shell"><h1>Competitive</h1><p>{error || "Loading the courts…"}</p></div></main>;
-  const linkedPlayers = state.players.filter((player) => player.linkedPartnerId && player.id < player.linkedPartnerId);
-  const unlinkedWaiting = state.players.filter((player) => player.status === "waiting" && !player.linkedPartnerId && state.queue.includes(player.id));
   return <main className="competitive-page"><div className="competitive-shell">
     <header className="competitive-header"><a className="competitive-brand" href="/"><img src="/atherton-footer-crest.png" alt="" /><span><small>ATHERTON PICKLEBALL CLUB</small><strong>{state.title}</strong></span></a><span className="competitive-kicker">COMPETITIVE · KING OF THE COURT</span></header>
-    <section className="competitive-intro"><span className="eyebrow">TWO COURTS. ONE LADDER.</span><h1>King of the Court</h1><p>Championship winners defend. Challenge winners advance. Both courts move together.</p></section>
+    <section className="competitive-intro"><div><span className="eyebrow">TWO COURTS. ONE LADDER.</span><h1>King of the Court</h1><p>Championship winners defend. Challenge winners advance. Both courts move together.</p></div>
+      {isOrganizer && <div className="competitive-intro-actions"><button className="competitive-button" onClick={() => void openCheckin()} disabled={busy}><UserPlus size={16}/>Check in players</button><button className="competitive-button secondary" onClick={() => { setError(""); setFirstLink(""); setSecondLink(""); setModal("link"); }} disabled={busy}><Users size={16}/>Link players</button></div>}
+    </section>
     {error && <div className="competitive-alert" role="alert">{error}</div>}
     <div className="competitive-grid">
       <section className="competitive-card"><h2>Live courts</h2>
@@ -145,26 +168,45 @@ export default function CompetitivePage() {
       </div>{state.phase === "awaiting_players" && <p className="competitive-muted" style={{ marginTop: 12 }}>Four eligible players are needed to start the next round.</p>}
       <div className="competitive-muted" style={{ marginTop: 14 }}>{state.players.length} checked in · {state.players.filter((player) => player.status === "playing").length} on court</div></section>
     </div>
-    {isOrganizer && <section className="competitive-card" style={{ marginTop: 18 }}><h2>Check in players</h2><form className="competitive-form" onSubmit={addPlayers}>
-      {members.length > 0 && <label>Club members<select multiple value={selectedMembers} onChange={(event) => setSelectedMembers(Array.from(event.target.selectedOptions).map((option) => option.value))} size={Math.min(6, members.length)}>
-        {members.map((member) => <option value={member.id} key={member.id}>{member.displayName || member.name}</option>)}</select></label>}
-      <label>Drop-in names<textarea rows={3} value={names} onChange={(event) => setNames(event.target.value)} placeholder="One name per line" /></label>
-      <button className="competitive-button" type="submit" disabled={busy || (!names.trim() && !selectedMembers.length)}>Check in players</button>
-    </form></section>}
-    {isOrganizer && <section className="competitive-card" style={{ marginTop: 18 }}><h2>Linked partnerships</h2>
-      {linkedPlayers.map((player) => <div className="competitive-player-row" key={player.id}><span>{player.name} & {playerById.get(player.linkedPartnerId || "")?.name}</span>
-        <button className="competitive-button secondary" disabled={busy} onClick={() => void mutate({ type: "unlinkPlayer", playerId: player.id })}>Unlink</button></div>)}
-      <form className="competitive-form" style={{ gridTemplateColumns: "1fr 1fr auto", alignItems: "end", marginTop: 12 }} onSubmit={(event) => { event.preventDefault(); void mutate({ type: "linkPlayers", firstId: firstLink, secondId: secondLink }); setFirstLink(""); setSecondLink(""); }}>
-        <label>First player<select value={firstLink} onChange={(event) => setFirstLink(event.target.value)}><option value="">Choose</option>{unlinkedWaiting.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
-        <label>Second player<select value={secondLink} onChange={(event) => setSecondLink(event.target.value)}><option value="">Choose</option>{unlinkedWaiting.filter((player) => player.id !== firstLink).map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
-        <button className="competitive-button" type="submit" disabled={busy || !firstLink || !secondLink}>Link players</button>
-      </form><p className="competitive-muted">Links persist until the organizer unlinks the pair. Linked players always enter and leave the queue together.</p>
-    </section>}
     <section className="competitive-card" style={{ marginTop: 18 }}><h2>Match history</h2><div className="competitive-history">
       {[...state.matches].reverse().map((match) => <div className="competitive-history-row" key={match.id}>
         <span>R{match.round} · {match.court === "championship" ? "Championship" : "Challenge"} · {match.teams.map((team) => team.map((id) => playerById.get(id)?.name || "Player").join(" & ")).join(" vs ")}</span>
         <strong>{match.status === "completed" ? match.scoreA + "–" + match.scoreB : "In progress"}</strong>
       </div>)}{!state.matches.length && <span className="competitive-muted">No matches played yet.</span>}
     </div><p className="competitive-muted">Last refreshed {lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : "—"}</p></section>
-  </div></main>;
+  </div>
+  {modal && <div className="competitive-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setModal(null); }}>
+    <section className="competitive-modal" role="dialog" aria-modal="true" aria-labelledby="competitive-modal-title">
+      <button className="competitive-modal-close" type="button" aria-label="Close dialog" disabled={busy} onClick={() => setModal(null)}><X size={20}/></button>
+      {modal === "checkin" ? <>
+        <span className="competitive-modal-eyebrow">PLAYER ROSTER</span><h2 id="competitive-modal-title">Check in players</h2><p>Select club members or add drop-in players. Everyone checked in joins the Competitive waiting queue.</p>
+        <form className="competitive-form competitive-modal-form" onSubmit={(event) => void addPlayers(event)}>
+          {members.length > 0 && <fieldset className="competitive-member-picker"><legend>Club members</legend>
+            <label className="competitive-member-search"><Search size={16}/><input aria-label="Search club members" placeholder="Search by name…" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)}/></label>
+            <div className="competitive-member-list">{filteredMembers.length ? filteredMembers.map((member) => <label className="competitive-member-option" key={member.id}>
+              <input type="checkbox" checked={selectedMembers.includes(member.id)} onChange={(event) => setSelectedMembers((current) => event.target.checked ? [...current, member.id] : current.filter((id) => id !== member.id))}/>
+              {member.photo ? <img src={member.photo} alt=""/> : <span className="competitive-member-avatar">{initials(member.displayName || member.name)}</span>}
+              <span><strong>{member.displayName || member.name}</strong><small>{member.name}</small></span>
+            </label>) : <p className="competitive-muted">No members match that search.</p>}</div>
+          </fieldset>}
+          <label>Drop-in player names<textarea rows={4} maxLength={4000} value={names} onChange={(event) => setNames(event.target.value)} placeholder={"One name per line\nSeparate names with commas or semicolons"}/></label>
+          <div className="competitive-modal-count">{selectedMembers.length + names.split(/[\n,;]+/).filter((name) => name.trim()).length} players to add</div>
+          <button className="competitive-button" type="submit" disabled={busy || (!names.trim() && !selectedMembers.length)}>{busy ? "Checking in…" : "Check in players"}</button>
+        </form>
+      </> : <>
+        <span className="competitive-modal-eyebrow">PARTNERSHIPS</span><h2 id="competitive-modal-title">Link players</h2><p>Linked players enter and leave the queue together. Links remain until you unlink the pair.</p>
+        {linkedPlayers.length > 0 && <div className="competitive-linked-list"><h3>Current partnerships</h3>{linkedPlayers.map((player) => <div className="competitive-linked-row" key={player.id}>
+          <span>{player.name} &amp; {playerById.get(player.linkedPartnerId || "")?.name || "Player"}</span>
+          <button type="button" className="competitive-button secondary" disabled={busy} onClick={() => void mutate({ type: "unlinkPlayer", playerId: player.id })}>Unlink</button>
+        </div>)}</div>}
+        <form className="competitive-form competitive-modal-form" onSubmit={(event) => void linkPlayers(event)}>
+          <label>First player<select value={firstLink} onChange={(event) => { setFirstLink(event.target.value); if (event.target.value === secondLink) setSecondLink(""); }}><option value="">Choose a waiting player</option>{unlinkedWaiting.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
+          <label>Second player<select value={secondLink} onChange={(event) => setSecondLink(event.target.value)}><option value="">Choose a waiting player</option>{unlinkedWaiting.filter((player) => player.id !== firstLink).map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
+          <button className="competitive-button" type="submit" disabled={busy || !firstLink || !secondLink}>{busy ? "Linking…" : "Link players"}</button>
+        </form>
+      </>}
+      {error && <p className="competitive-alert" role="alert">{error}</p>}
+    </section>
+  </div>}
+  </main>;
 }
