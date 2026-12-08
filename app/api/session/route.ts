@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { migrateDemoNames, applyAction, demoSession, emptySession, type Action, type Session } from '../../../lib/engine';
 import {globalStandings, type StandingsCutoffs} from '../../../lib/global-standings';
+import { createCompetitiveState } from '../../../lib/competitive/engine';
 import {globalLeaderboards, type LeaderboardSessionSource} from '../../../lib/leaderboards';
 export const dynamic='force-dynamic';
 const json=(data:unknown,status=200)=>Response.json(JSON.parse(JSON.stringify(data,(key,value)=>key==='checkInKey'?undefined:value)),{status,headers:{'Cache-Control':'no-store'}});
@@ -81,7 +82,7 @@ export async function GET(request:Request){
    const auth=await env.DB.prepare('SELECT hash FROM admin_tokens WHERE hash=? AND session_id IS NULL AND expires_at>?').bind(await digest(token),Date.now()).first();
    if(!auth)return json({error:'Organizer access is required.'},401);
    const rows=await env.DB.prepare("SELECT id,payload,created_at FROM sessions WHERE json_extract(payload,'$.endedAt') IS NULL ORDER BY created_at DESC LIMIT 50").all<{id:string;payload:string;created_at:number}>();
-   return json({sessions:rows.results.map(row=>{const state=JSON.parse(row.payload) as Session;return {id:row.id,title:state.title,club:state.club,createdAt:row.created_at};})});
+   return json({sessions:rows.results.map(row=>{const state=JSON.parse(row.payload) as Session & {sessionType?:string};return {id:row.id,title:state.title,club:state.club,sessionType:state.sessionType??'socialMix',createdAt:row.created_at};})});
   }
   if(url.searchParams.get('standings')==='leaderboards'&&!id)return json({leaderboards:await readInstanceLeaderboards(env.DB)});
   if(!id||!/^[a-f0-9-]{36}$/.test(id))return json({error:'Session not found.'},404);
@@ -130,7 +131,10 @@ export async function POST(request:Request){
    if(!await rateLimit(db,'create:'+await digest(ip),10))return json({error:'Too many sessions created. Please try again in 15 minutes.'},429);
    let s=body.withDemo?demoSession():emptySession();if(body.branding)s=applyAction(s,{...body.branding,type:'settings',title:body.title});if(body.matching){const m=body.matching;s=applyAction(s,{type:'queueSettings',queueMode:'atr',showStandings:m.showStandings,selfCheckin:false,capacityLimit:m.capacityLimit});if(s.queueMode==='clubs'&&body.withDemo)s=applyAction(s,{type:'demo'});}s.id=crypto.randomUUID();if(body.title)s.title=String(body.title).trim().slice(0,80)||s.title;
    s.globalStandingsRoot=rootId??s.id;
-   await db.prepare('INSERT INTO sessions (id,owner,payload,revision,created_at) VALUES (?,?,?,?,?)').bind(s.id,owner,JSON.stringify(s),s.revision,Date.now()).run();return json({session:s,token:await issueToken(db),serverTime:Date.now()});
+   const sessionType=body.sessionType==='competitive'?'competitive':'socialMix';(s as Session & {sessionType?:string}).sessionType=sessionType;
+   const statements=[db.prepare('INSERT INTO sessions (id,owner,payload,revision,created_at) VALUES (?,?,?,?,?)').bind(s.id,owner,JSON.stringify(s),s.revision,Date.now())];
+   if(sessionType==='competitive'){const competitive=createCompetitiveState(s.id,s.title,Date.now());statements.push(db.prepare('INSERT INTO competitive_sessions (session_id,payload,revision,updated_at) VALUES (?,?,?,?)').bind(s.id,JSON.stringify(competitive),competitive.revision,competitive.updatedAt));}
+   await db.batch(statements);return json({session:s,token:await issueToken(db),serverTime:Date.now()});
   }
   const id=String(body.id||'');const row=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();if(!row)return json({error:'Session not found.'},404);
   if(body.type==='selfCheckin')return json({error:'Check-in is handled by the session organizer.'},403);
