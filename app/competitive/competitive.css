@@ -102,3 +102,36 @@
 .competitive-queue-status{color:#71869f;font-size:10px;white-space:nowrap}
 .competitive-queue-empty{padding:18px 14px}
 @media(max-width:620px){.competitive-courts{grid-template-columns:1fr}.competitive-court-top{padding:18px 16px 0}.competitive-court-visual{margin-right:16px;margin-left:16px}.competitive-court-note{margin-right:16px;margin-left:16px}.competitive-score-form{margin-right:16px;margin-left:16px}.competitive-court-player strong{max-width:180px}}
+
+
+/* Organizer actions and focused management dialogs */
+.competitive-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.competitive-intro>div:first-child{min-width:0}
+.competitive-intro-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-shrink:0}
+.competitive-intro-actions .competitive-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.competitive-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:#071a30a8;overflow-y:auto}
+.competitive-modal{position:relative;width:min(560px,100%);max-height:min(88vh,850px);overflow-y:auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--ink);box-shadow:0 18px 60px #061a3038}
+.competitive-modal-close{position:absolute;top:15px;right:15px;display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+.competitive-modal-eyebrow{display:block;margin:0 42px 7px 0;color:#728398;font-size:10px;font-weight:750;letter-spacing:1.4px}
+.competitive-modal h2{margin:0 42px 8px 0;color:var(--primary);font-family:'Libre Caslon Display',Georgia,serif;font-size:32px;font-weight:400}
+.competitive-modal>p{margin:0 0 20px;color:var(--muted);font-size:13px;line-height:1.6}
+.competitive-modal-form{gap:14px}
+.competitive-member-picker{min-width:0;margin:0;padding:0;border:0}
+.competitive-member-picker legend,.competitive-modal-form>label{margin-bottom:7px;color:#52677f;font-size:11px;font-weight:700}
+.competitive-member-search{display:flex!important;grid-template-columns:auto 1fr;align-items:center;gap:8px!important;margin:8px 0 10px;padding:0 11px;border:1px solid #d9e2ed;border-radius:6px;color:#8192a6!important}
+.competitive-member-search input{min-height:40px!important;padding:8px 0!important;border:0!important;outline:0!important;box-shadow:none!important}
+.competitive-member-list{display:grid;gap:2px;max-height:250px;overflow-y:auto;padding:2px;border:1px solid #e5ebf2;border-radius:7px}
+.competitive-member-option{display:flex;align-items:center;gap:10px;padding:8px;border-radius:5px;cursor:pointer}
+.competitive-member-option:hover{background:#f5f7fa}
+.competitive-member-option input{width:16px;min-height:16px;flex-shrink:0;accent-color:var(--primary)}
+.competitive-member-option img,.competitive-member-avatar{width:36px;height:36px;flex-shrink:0;border-radius:50%;object-fit:cover}
+.competitive-member-avatar{display:grid;place-items:center;background:#e5edf5;color:#4f6d8c;font-size:10px;font-weight:700}
+.competitive-member-option>span:last-child{display:grid;gap:2px;min-width:0}
+.competitive-member-option strong{color:var(--ink);font-size:12px;font-weight:600}
+.competitive-member-option small{color:var(--muted);font-size:10px}
+.competitive-modal-count{color:var(--muted);font-size:11px}
+.competitive-linked-list{margin:0 0 18px;padding:12px;border:1px solid var(--line);border-radius:7px}
+.competitive-linked-list h3{margin:0 0 8px;color:var(--muted);font-size:10px;letter-spacing:1px;text-transform:uppercase}
+.competitive-linked-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #edf1f5;color:var(--ink);font-size:12px}
+.competitive-linked-row .competitive-button{min-height:32px;padding:6px 10px}
+@media(max-width:620px){.competitive-intro{align-items:flex-start;flex-direction:column}.competitive-intro-actions{width:100%;justify-content:flex-start;flex-wrap:wrap}.competitive-intro-actions .competitive-button{flex:1}.competitive-modal{padding:23px 18px}.competitive-modal h2{font-size:29px}}
