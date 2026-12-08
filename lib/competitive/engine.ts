@@ -125,6 +125,7 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
       if (!player.linkedPartnerId) throw new Error("This player has no linked partner.");
       const partner = requirePlayer(player.linkedPartnerId);
       delete player.linkedPartnerId; delete partner.linkedPartnerId;
+      if (state.phase === "awaiting_players") startNextRound(state, now);
       break;
     }
     case "start": {
