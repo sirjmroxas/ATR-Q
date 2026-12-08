@@ -111,7 +111,7 @@ assert.equal(state.kingId, newKing, "the former partner takes the crown after wi
 assert.equal(state.kingVictories, 1, "a newly crowned King starts with their coronation victory");
 assert.equal(state.kingPreviousPartnerId, crownChangeMatch.teams[1].find((id) => id !== newKing));
 
-// Linked players still enter the queue together, but One True King rotates partners on court.
+// Player links remain available in legacy team mode, but are disabled and cleared in One True King.
 let linked = createCompetitiveState("linked", "Linked test", now);
 linked = applyCompetitiveAction(linked, { type: "setOneTrueKing", enabled: false }, now + 1);
 linked = applyCompetitiveAction(linked, { type: "addPlayers", names: ["A", "B", "C", "D", "E", "F", "G", "H"] }, now + 2);
@@ -119,10 +119,16 @@ const [a, b] = linked.players;
 linked = applyCompetitiveAction(linked, { type: "linkPlayers", firstId: a.id, secondId: b.id }, now + 3);
 assert.equal(linked.players[0].linkedPartnerId, linked.players[1].id);
 assert.equal(linked.players[1].linkedPartnerId, linked.players[0].id);
-linked = applyCompetitiveAction(linked, { type: "start" }, now + 4);
+linked = applyCompetitiveAction(linked, { type: "setOneTrueKing", enabled: true }, now + 4);
+assert.equal(linked.players[0].linkedPartnerId, undefined, "enabling One True King clears existing links");
+assert.equal(linked.players[1].linkedPartnerId, undefined, "both sides of an existing link are cleared");
+assert.throws(() => applyCompetitiveAction(linked, { type: "linkPlayers", firstId: a.id, secondId: b.id }, now + 5), /disabled in One True King/);
+linked = applyCompetitiveAction(linked, { type: "setOneTrueKing", enabled: false }, now + 6);
+linked = applyCompetitiveAction(linked, { type: "linkPlayers", firstId: a.id, secondId: b.id }, now + 7);
+linked = applyCompetitiveAction(linked, { type: "start" }, now + 8);
 const linkedOpening = linked.matches.find((match) => match.court === "championship");
 assert.ok(linkedOpening.teams.some((team) => team.includes(a.id) && team.includes(b.id)), "legacy linked players remain on the same team");
-linked = applyCompetitiveAction(linked, { type: "unlinkPlayer", playerId: a.id }, now + 5);
+linked = applyCompetitiveAction(linked, { type: "unlinkPlayer", playerId: a.id }, now + 9);
 assert.equal(linked.players[0].linkedPartnerId, undefined);
 assert.equal(linked.players[1].linkedPartnerId, undefined);
 assert.throws(() => applyCompetitiveAction(state, { type: "finishMatch", matchId: "missing", scoreA: 11, scoreB: 8 }, now + 20), /no longer active/);
