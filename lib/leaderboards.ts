@@ -91,6 +91,12 @@ type DuoTotals = {
   losses: number;
 };
 
+type TeammatePairTotals = {
+  memberIds: [string, string];
+  names: [string, string];
+  games: number;
+};
+
 type QuartetTotals = {
   memberIds: [string, string, string, string];
   names: [string, string, string, string];
@@ -142,6 +148,7 @@ export function globalLeaderboards(
   const gamesBySession = new Map<string, Map<string, number>>();
   const endSessionCounts = new Map<string, number>();
   const earlyArrivalCounts = new Map<string, number>();
+  const teammatePairs = new Map<string, TeammatePairTotals>();
   const quartets = new Map<string, QuartetTotals>();
 
   const memberFor = (memberId: string, name: string, at: number) => {
@@ -196,6 +203,28 @@ export function globalLeaderboards(
         const connections = socialConnections.get(memberId) ?? new Set<string>();
         for (const otherId of gameMembers) if (otherId !== memberId) connections.add(otherId);
         socialConnections.set(memberId, connections);
+      }
+
+      // Count each registered pair when they are teammates, regardless of game result.
+      for (const [teamIndex, team] of ids.entries()) {
+        const teamMembers = [...new Set(team.filter(Boolean))];
+        if (teamMembers.length !== 2) continue;
+        const sortedIds = [...teamMembers].sort((a, b) => a.localeCompare(b)) as unknown as [string, string];
+        const key = pairKey(sortedIds[0], sortedIds[1]);
+        let pair = teammatePairs.get(key);
+        if (!pair) {
+          const nameById = new Map<string, string>();
+          team.forEach((memberId, playerIndex) => {
+            if (memberId) nameById.set(memberId, names[teamIndex]?.[playerIndex] || memberId);
+          });
+          pair = {
+            memberIds: sortedIds,
+            names: sortedIds.map(memberId => nameById.get(memberId) || memberId) as unknown as [string, string],
+            games: 0,
+          };
+          teammatePairs.set(key, pair);
+        }
+        pair.games++;
       }
 
       // A foursome is the same four members appearing in one completed doubles game,
@@ -407,6 +436,19 @@ export function globalLeaderboards(
       id: 'social-butterfly',
       title: 'The Social Butterfly',
       detail: `${nameFor(socialButterfly.memberId, socialButterfly.memberId)} has shared the court with ${socialButterfly.count} different players.`,
+    });
+  }
+
+  const besties = [...teammatePairs.values()]
+    .filter(row => row.games >= DUO_MIN_GAMES)
+    .sort((a, b) => b.games - a.games ||
+      nameFor(a.memberIds[0], a.names[0]).localeCompare(nameFor(b.memberIds[0], b.names[0])) ||
+      nameFor(a.memberIds[1], a.names[1]).localeCompare(nameFor(b.memberIds[1], b.names[1])))[0];
+  if (besties) {
+    trivia.push({
+      id: 'besties',
+      title: 'Besties yarn?',
+      detail: `${nameFor(besties.memberIds[0], besties.names[0])} and ${nameFor(besties.memberIds[1], besties.names[1])} have partnered ${besties.games} times.`,
     });
   }
 
