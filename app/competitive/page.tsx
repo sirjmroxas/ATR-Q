@@ -144,10 +144,16 @@ export default function CompetitivePage() {
         <div className="competitive-court-lines"><span/><span/><span/></div>
         {match.teams.map((team, teamIndex) => <div className="competitive-court-team" key={teamIndex}>
           <span className={"competitive-team-label " + (isChampionship && match.round > 1 && teamIndex === 0 ? "defending" : "")}>{isChampionship && match.round > 1 ? (teamIndex === 0 ? "DEFENDING CHAMPIONS" : "CHALLENGERS") : "TEAM " + (teamIndex === 0 ? "A" : "B")}</span>
-          {team.map((id) => <div className="competitive-court-player" key={id}>
-            {playerAvatar(id)}
-            <strong>{playerById.get(id)?.name || "Player"}</strong>
-          </div>)}
+          {team.map((id) => {
+            const isDefendingPlayer = isChampionship && match.round > 1 && teamIndex === 0;
+            return <div className={"competitive-court-player " + (isDefendingPlayer ? "king" : "")} key={id}>
+              {isDefendingPlayer ? <span className="competitive-king-avatar">
+                <Crown className="competitive-king-crown" size={14} aria-label="Defending champion" />
+                {playerAvatar(id)}
+              </span> : playerAvatar(id)}
+              <strong>{playerById.get(id)?.name || "Player"}</strong>
+            </div>;
+          })}
         </div>)}
         <span className="competitive-net-vs">VS</span>
       </div>
