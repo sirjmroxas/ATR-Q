@@ -22,6 +22,8 @@ export type CompetitiveState = {
   kingId?: string;
   kingPreviousPartnerId?: string;
   kingVictories?: number;
+  longestKingId?: string;
+  longestKingVictories?: number;
 };
 export type CompetitiveAction =
   | { type: "addPlayers"; names: string[]; memberIds?: string[]; photos?: string[] }

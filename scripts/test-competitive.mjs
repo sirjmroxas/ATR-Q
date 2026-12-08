@@ -146,6 +146,8 @@ state = finishRound(state, 0, 1, now + 9);
 const firstKing = coKings.find((id) => coronation.teams[0].includes(id));
 assert.equal(state.kingId, firstKing);
 assert.equal(state.kingVictories, 1, "coronation is the King's first victory");
+assert.equal(state.longestKingId, firstKing, "the first crowned King starts the session reign record");
+assert.equal(state.longestKingVictories, 1);
 assert.equal(state.roundNumber, 4);
 assert.ok(state.kingPreviousPartnerId && coronation.teams[0].includes(state.kingPreviousPartnerId));
 let titleMatch = state.matches.find((match) => match.id === state.currentRound.championshipMatchId);
@@ -162,6 +164,8 @@ const round4ChallengeLoser = round4Challenge.teams[1];
 state = finishRound(state, 0, 0, now + 12);
 assert.equal(state.kingId, firstKing, "the King retains the crown after a successful defense");
 assert.equal(state.kingVictories, 2);
+assert.equal(state.longestKingId, firstKing, "a successful defense updates the session record holder");
+assert.equal(state.longestKingVictories, 2);
 assert.equal(state.kingPreviousPartnerId, titleMatch.teams[0].find((id) => id !== firstKing));
 assert.notEqual(state.kingPreviousPartnerId, previousKingPartner, "the next opponent is the partner from the latest victory");
 titleMatch = state.matches.find((match) => match.id === state.currentRound.championshipMatchId);
@@ -175,6 +179,8 @@ const crownChangeMatch = state.matches.find((match) => match.id === state.curren
 state = finishRound(state, 1, 1, now + 15);
 assert.equal(state.kingId, newKing, "the former partner takes the crown after winning");
 assert.equal(state.kingVictories, 1, "a newly crowned King starts with their coronation victory");
+assert.equal(state.longestKingId, firstKing, "a new King does not erase a longer prior reign");
+assert.equal(state.longestKingVictories, 2);
 assert.equal(state.kingPreviousPartnerId, crownChangeMatch.teams[1].find((id) => id !== newKing));
 
 // Player links remain available in legacy team mode, but are disabled and cleared in One True King.

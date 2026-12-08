@@ -197,12 +197,20 @@ export default function CompetitivePage() {
     {isOrganizer && state.phase === "waiting" && <section className="competitive-mode-setting">
       <label><input type="checkbox" checked={state.oneTrueKing === true} disabled={busy} onChange={(event) => void mutate({ type: "setOneTrueKing", enabled: event.target.checked })}/><span><strong>One True King</strong><small>Individual crown and victory count. Turn off to use the original team-based format.</small></span></label>
     </section>}
-    {state.oneTrueKing === true && state.kingId && <section className="competitive-king-card" aria-label="Current King">
-      <div className="competitive-king-card-crown"><Crown size={18}/></div>
-      <div className="competitive-king-card-avatar">{playerAvatar(state.kingId)}</div>
-      <div className="competitive-king-card-info"><span className="competitive-king-card-eyebrow">ONE TRUE KING</span><strong>{playerById.get(state.kingId)?.name || "Current King"}</strong><small>Current champion</small></div>
-      <div className="competitive-king-card-record"><strong>{state.kingVictories || 1}</strong><span>VICTORIES</span></div>
-    </section>}
+    {state.oneTrueKing === true && (state.kingId || state.longestKingId) && <div className="competitive-king-summary">
+      {state.kingId && <section className="competitive-king-card current" aria-label="Current King">
+        <div className="competitive-king-card-crown"><Crown size={18}/></div>
+        <div className="competitive-king-card-avatar">{playerAvatar(state.kingId)}</div>
+        <div className="competitive-king-card-info"><span className="competitive-king-card-eyebrow">CURRENT KING</span><strong>{playerById.get(state.kingId)?.name || "Current King"}</strong><small>Holding the crown now</small></div>
+        <div className="competitive-king-card-record"><strong>{state.kingVictories || 1}</strong><span>WINS IN REIGN</span></div>
+      </section>}
+      {state.longestKingId && <section className={"competitive-king-card reign-record" + (state.phase === "ended" ? " session-winner" : "")} aria-label={state.phase === "ended" ? "Session winner" : "Longest reign"}>
+        <div className="competitive-king-card-crown"><Crown size={18}/></div>
+        <div className="competitive-king-card-avatar">{playerAvatar(state.longestKingId)}</div>
+        <div className="competitive-king-card-info"><span className="competitive-king-card-eyebrow">{state.phase === "ended" ? "SESSION WINNER" : "LONGEST REIGN"}</span><strong>{playerById.get(state.longestKingId)?.name || "Session leader"}</strong><small>{state.phase === "ended" ? "Longest reign of the session" : "Leading the session record"}</small></div>
+        <div className="competitive-king-card-record"><strong>{state.longestKingVictories || 1}</strong><span>WINS IN REIGN</span></div>
+      </section>}
+    </div>}
     {error && <div className="competitive-alert" role="alert">{error}</div>}
     <div className="competitive-grid">
       <section className="competitive-card"><h2>Live courts</h2>
