@@ -171,3 +171,7 @@
 .competitive-history-disclosure:not([open]) .competitive-history,.competitive-history-disclosure:not([open])>p{display:none}
 .competitive-history-disclosure[open]>summary{margin-bottom:15px}
 .competitive-end-session-row{display:flex;justify-content:flex-end;margin-top:12px}
+
+.competitive-history-hide{display:none}
+.competitive-history-disclosure[open] .competitive-history-show{display:none}
+.competitive-history-disclosure[open] .competitive-history-hide{display:inline}
