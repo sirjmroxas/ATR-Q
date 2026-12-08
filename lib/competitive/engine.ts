@@ -180,7 +180,7 @@ function startNextLegacyRound(state: CompetitiveState, now: number) {
   state.phase = "active";
 }
 function startNextRound(state: CompetitiveState, now: number) {
-  if (state.oneTrueKing !== false) startNextOneTrueKingRound(state, now);
+  if (state.oneTrueKing === true) startNextOneTrueKingRound(state, now);
   else startNextLegacyRound(state, now);
 }
 function resolveLegacyRound(state: CompetitiveState, championship: CompetitiveMatch, challenge: CompetitiveMatch, now: number) {
@@ -249,7 +249,7 @@ function resolveRound(state: CompetitiveState, now: number) {
   const challenge = matchFor(state, state.currentRound.challengeMatchId);
   if (!championship || !challenge || championship.status !== "completed" || challenge.status !== "completed" ||
       championship.winner === undefined || challenge.winner === undefined) return;
-  if (state.oneTrueKing !== false) resolveOneTrueKingRound(state, championship, challenge, now);
+  if (state.oneTrueKing === true) resolveOneTrueKingRound(state, championship, challenge, now);
   else resolveLegacyRound(state, championship, challenge, now);
 }
 
@@ -299,8 +299,10 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
       const second = first ? takeFour(first.queue, state.players) : null;
       if (!first || !second) throw new Error("Eight eligible players are needed to start both courts.");
       state.queue = second.queue; state.roundNumber = 1;
-      const championship = createMatch(state, "championship", makeTeams(first.ids, state.players), now);
-      const challenge = createMatch(state, "challenge", makeTeams(second.ids, state.players), now);
+      const championshipTeams = state.oneTrueKing === true ? makeFreshTeams(first.ids, state.players) : makeTeams(first.ids, state.players);
+      const challengeTeams = state.oneTrueKing === true ? makeFreshTeams(second.ids, state.players) : makeTeams(second.ids, state.players);
+      const championship = createMatch(state, "championship", championshipTeams, now);
+      const challenge = createMatch(state, "challenge", challengeTeams, now);
       state.currentRound = { championshipMatchId: championship.id, challengeMatchId: challenge.id };
       state.phase = "active";
       break;
