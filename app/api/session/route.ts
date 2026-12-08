@@ -21,7 +21,7 @@ async function issueToken(db:D1Database){const token=crypto.randomUUID()+crypto.
 async function standingsRoot(db:D1Database, row:Row) {
  const state=JSON.parse(row.payload) as Session;
  const rootId=state.globalStandingsRoot??row.id;
- const root=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND deleted_at IS NULL AND deleted_at IS NULL AND owner=?').bind(rootId,row.owner).first<Row>();
+ const root=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND owner=?').bind(rootId,row.owner).first<Row>();
  if(!root)throw Error('The global standings group could not be found.');
  return root;
 }
@@ -85,7 +85,7 @@ export async function GET(request:Request){
   }
   if(url.searchParams.get('standings')==='leaderboards'&&!id)return json({leaderboards:await readInstanceLeaderboards(env.DB)});
   if(!id||!/^[a-f0-9-]{36}$/.test(id))return json({error:'Session not found.'},404);
-  const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();
+  const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND deleted_at IS NULL').bind(id).first<Row>();
   if(!row)return json({error:'This session link is unavailable. Check the link with your organizer.'},404);
   if(url.searchParams.get('standings')==='trivia'){
    try{
@@ -123,7 +123,7 @@ export async function POST(request:Request){
    if(!auth)return json({error:'Unlock club organizer access before creating a session.'},401);
    let owner='guest:'+crypto.randomUUID(),rootId:string|undefined;
    if(body.previousSessionId){
-    const previous=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(String(body.previousSessionId)).first<Row>();
+    const previous=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND deleted_at IS NULL').bind(String(body.previousSessionId)).first<Row>();
     if(!previous)return json({error:'Previous session not found. Paste its session link.'},404);
     const root=await standingsRoot(db,previous);owner=previous.owner;rootId=root.id;
    }
