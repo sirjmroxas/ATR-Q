@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     if (!auth) return json({ error: 'Organizer access has expired. Unlock organizer access and try again.' }, 401);
 
     const rows = await env.DB.prepare(
-      'SELECT id,payload,created_at FROM sessions ORDER BY created_at DESC LIMIT 200'
+      'SELECT id,payload,created_at FROM sessions WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200'
     ).all<Row>();
 
     const sessions = rows.results.flatMap(row => {
@@ -49,5 +49,41 @@ export async function GET(request: Request) {
     return json({ sessions });
   } catch {
     return json({ error: 'Unable to load past sessions.' }, 503);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    if (!env.DB) return json({ error: 'Past sessions are temporarily unavailable.' }, 503);
+    if (new URL(request.url).origin !== new URL(request.headers.get('origin') || request.url).origin) {
+      return json({ error: 'Request origin is not allowed.' }, 403);
+    }
+
+    const token = request.headers.get('authorization')?.replace(/^Bearer /, '') || '';
+    if (!token) return json({ error: 'Organizer access is required.' }, 401);
+    const auth = await env.DB.prepare(
+      'SELECT hash FROM admin_tokens WHERE hash=? AND session_id IS NULL AND expires_at>?'
+    ).bind(await digest(token), Date.now()).first();
+    if (!auth) return json({ error: 'Organizer access has expired. Unlock organizer access and try again.' }, 401);
+
+    const raw = await request.text();
+    if (raw.length > 5000) return json({ error: 'Request is too large.' }, 413);
+    const body = JSON.parse(raw) as { sessionId?: string };
+    const sessionId = String(body.sessionId || '');
+    if (!/^[a-f0-9-]{36}$/i.test(sessionId)) return json({ error: 'Choose a valid session.' }, 400);
+
+    const result = await env.DB.prepare(
+      "UPDATE sessions SET deleted_at=? WHERE id=? AND deleted_at IS NULL AND json_extract(payload,'$.endedAt') IS NOT NULL"
+    ).bind(Date.now(), sessionId).run();
+    if (!result.meta.changes) {
+      const existing = await env.DB.prepare('SELECT id,deleted_at FROM sessions WHERE id=?').bind(sessionId)
+        .first<{ id: string; deleted_at: number | null }>();
+      if (!existing) return json({ error: 'Session not found.' }, 404);
+      if (existing.deleted_at !== null) return json({ error: 'This session has already been deleted.' }, 409);
+      return json({ error: 'Only ended sessions can be deleted.' }, 409);
+    }
+    return json({ ok: true, sessionId });
+  } catch {
+    return json({ error: 'Unable to delete this session.' }, 503);
   }
 }
