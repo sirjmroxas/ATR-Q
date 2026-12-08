@@ -56,9 +56,11 @@ export async function POST(request: Request) {
       const dropins = action.names.slice(0, dropinCount);
       const currentState = JSON.parse(row.payload) as CompetitiveState;
       if (currentState.players.some((player) => ids.includes(player.memberId || "") && player.status !== "checkedOut")) return json({ error: "A selected member is already checked in to this session." }, 409);
-      action = { ...action, names: [...dropins, ...roster.results.map((member) => member.display_name || member.name)],
-        memberIds: [...dropins.map(() => ""), ...roster.results.map((member) => member.id)],
-        photos: [...dropins.map(() => ""), ...roster.results.map((member) => member.photo || "")] };
+      const byId = new Map(roster.results.map((member) => [member.id, member]));
+      const selected = ids.map((id) => byId.get(id)!);
+      action = { ...action, names: [...dropins, ...selected.map((member) => member.display_name || member.name)],
+        memberIds: [...dropins.map(() => ""), ...selected.map((member) => member.id)],
+        photos: [...dropins.map(() => ""), ...selected.map((member) => member.photo || "")] };
     }
     const current = JSON.parse(row.payload) as CompetitiveState;
     const next = applyCompetitiveAction(current, action, Date.now());
