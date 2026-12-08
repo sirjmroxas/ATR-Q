@@ -55,7 +55,7 @@ QR generation uses the MIT-licensed qrcode-generator by Kazuhiko Arase, adapted 
 
 - `app/` — application pages, session API routes, and global styles.
 - `components/` — organizer and player board UI, forms, standings, and reusable controls.
-- `lib/` — queue engine, matchmaking modes, player profiles, QR generation, and API helpers.
+- `lib/` — Social Mix queue engine, isolated `lib/competitive/` King of the Court engine, matchmaking modes, player profiles, QR generation, and API helpers.
 - `db/` and `drizzle/` — database schema and schema migrations; no live database records are included.
 - `public/` — club logos, favicon, and the approved Easter egg photo asset.
 - `scripts/` — development/build helpers and queue behavior checks.
@@ -67,4 +67,4 @@ QR generation uses the MIT-licensed qrcode-generator by Kazuhiko Arase, adapted 
 
 ## Member roster migration
 
-Apply `drizzle/0001_members.sql` to the production D1 database before deploying this version. Member profile PINs are retained so organizers can retrieve and share them from the management page. The profile link alone does not grant access; the six-digit PIN is required.
+Apply the outstanding D1 migrations through the Sites publication workflow before deploying this version, including `drizzle/0004_competitive_sessions.sql`. Competitive sessions require this table for their independent state and revision history. Member profile PINs are retained so organizers can retrieve and share them from the management page. The profile link alone does not grant access; the six-digit PIN is required.
