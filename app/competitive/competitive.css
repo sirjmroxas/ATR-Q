@@ -204,6 +204,14 @@
 
 
 /* One True King mode and reigning champion card */
+.competitive-king-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.competitive-king-summary .competitive-king-card{margin:0;min-width:0}
+.competitive-king-card.reign-record{border-color:#c5a34f;border-left-color:#e3c36d;background:linear-gradient(110deg,#253d5b,#4a5360)}
+.competitive-king-card.reign-record .competitive-king-card-crown{background:#e3c36d24}
+.competitive-king-card.reign-record .competitive-king-card-eyebrow{color:#f0d78d}
+.competitive-king-card.session-winner{border-width:2px;border-left-width:5px;box-shadow:0 7px 22px #9b762b24}
+@media(max-width:760px){.competitive-king-summary{grid-template-columns:1fr}}
+
 .competitive-mode-setting{margin:0 0 18px;padding:13px 16px;border:1px solid var(--line);border-radius:7px;background:#fff}
 .competitive-mode-setting label{display:flex;align-items:center;gap:11px;cursor:pointer}
 .competitive-mode-setting input{width:17px;height:17px;flex:0 0 17px;accent-color:var(--primary)}
