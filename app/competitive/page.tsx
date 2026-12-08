@@ -150,15 +150,20 @@ export default function CompetitivePage() {
     const isCompleted = match.status === "completed";
     const oneTrueKing = state?.oneTrueKing === true;
     const legacyDefender = !oneTrueKing && isChampionship && match.round > 1;
+    const championshipMatch = state?.currentRound
+      ? state.matches.find((item) => item.id === state.currentRound?.championshipMatchId)
+      : undefined;
+    const challengeReady = !isChampionship && isCompleted && state?.currentRound?.challengeMatchId === match.id &&
+      championshipMatch?.status === "playing";
     return <article className={"competitive-court " + (isChampionship ? "championship" : "challenge")} key={match.id}>
       <div className="competitive-court-top">
         <div className="competitive-court-heading"><span className="competitive-court-number">{String(index + 1).padStart(2, "0")}</span><div className="competitive-court-title"><h3>{isChampionship && <Crown size={16} aria-hidden="true"/>}{isChampionship ? "Championship Court" : "Challenge Court"}</h3>{!isChampionship && <span className="competitive-court-role next">NEXT CHALLENGERS</span>}</div></div>
-        <span className={"competitive-court-badge " + (isCompleted ? "completed" : "live")}>{isCompleted ? "Completed" : "In play"}</span>
+        <span className={"competitive-court-badge " + (challengeReady ? "ready" : isCompleted ? "completed" : "live")}>{challengeReady ? "Ready to challenge" : isCompleted ? "Completed" : "In play"}</span>
       </div>
       <div className="competitive-court-visual">
         <div className="competitive-court-lines"><span/><span/><span/></div>
-        {match.teams.map((team, teamIndex) => <div className="competitive-court-team" key={teamIndex}>
-          <span className={"competitive-team-label " + ((legacyDefender && teamIndex === 0) || (oneTrueKing && !!state?.kingId && isChampionship && team.includes(state.kingId)) ? "defending" : "")}>{legacyDefender ? (teamIndex === 0 ? "DEFENDING CHAMPIONS" : "CHALLENGERS") : oneTrueKing && !!state?.kingId && isChampionship ? (team.includes(state.kingId) ? "THE KING" : "CHALLENGER") : "TEAM " + (teamIndex === 0 ? "A" : "B")}</span>
+        {match.teams.map((team, teamIndex) => <div className={"competitive-court-team " + (challengeReady && teamIndex === match.winner ? "ready-to-challenge" : "")} key={teamIndex}>
+          <span className={"competitive-team-label " + (challengeReady && teamIndex === match.winner ? "ready" : (legacyDefender && teamIndex === 0) || (oneTrueKing && !!state?.kingId && isChampionship && team.includes(state.kingId)) ? "defending" : "")}>{challengeReady ? (teamIndex === match.winner ? "READY TO CHALLENGE" : "RETURNED TO QUEUE") : legacyDefender ? (teamIndex === 0 ? "DEFENDING CHAMPIONS" : "CHALLENGERS") : oneTrueKing && !!state?.kingId && isChampionship ? (team.includes(state.kingId) ? "THE KING" : "CHALLENGER") : "TEAM " + (teamIndex === 0 ? "A" : "B")}</span>
           {team.map((id) => {
             const isKingPlayer = oneTrueKing ? isChampionship && id === state?.kingId : legacyDefender && teamIndex === 0;
             return <div className={"competitive-court-player " + (isKingPlayer ? "king" : "")} key={id}>
@@ -172,7 +177,7 @@ export default function CompetitivePage() {
         </div>)}
         <span className="competitive-net-vs">VS</span>
       </div>
-      {isCompleted ? <div className="competitive-court-note"><strong>Final score</strong><span>{match.scoreA} – {match.scoreB}</span></div> : <>
+      {isCompleted ? <div className="competitive-court-note"><strong>{challengeReady ? "Winners ready for Championship Court" : "Final score"}</strong><span>{match.scoreA} – {match.scoreB}</span></div> : <>
         <div className="competitive-court-note">{oneTrueKing ? (state?.kingId ? "The King faces their previous partner with fresh partners" : match.round === 2 ? "Title qualification · winners advance from both courts" : match.round === 3 ? "Coronation · co-kings split with promoted challengers" : "King defense · court winners advance") : (isChampionship ? "Defending pair vs challengers" : "Next four from the queue") }</div>
         {isOrganizer && <button className="competitive-button competitive-record-winner" disabled={busy} onClick={() => openWinnerModal(match)}>Record winner</button>}
       </>}
