@@ -21,13 +21,13 @@ async function issueToken(db:D1Database){const token=crypto.randomUUID()+crypto.
 async function standingsRoot(db:D1Database, row:Row) {
  const state=JSON.parse(row.payload) as Session;
  const rootId=state.globalStandingsRoot??row.id;
- const root=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND owner=?').bind(rootId,row.owner).first<Row>();
+ const root=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND deleted_at IS NULL AND deleted_at IS NULL AND owner=?').bind(rootId,row.owner).first<Row>();
  if(!root)throw Error('The global standings group could not be found.');
  return root;
 }
 async function readGlobalStandings(db:D1Database,row:Row){
  const root=await standingsRoot(db,row);
- const group=await db.prepare('SELECT payload FROM sessions WHERE owner=?').bind(row.owner).all<{payload:string}>();
+ const group=await db.prepare('SELECT payload FROM sessions WHERE owner=? AND deleted_at IS NULL').bind(row.owner).all<{payload:string}>();
  return globalStandings(group.results.flatMap(item=>{const state=JSON.parse(item.payload) as Session & {sessionType?:string};return state.sessionType==='competitive'?[]:[...(state.globalArchives??[]),state];}),JSON.parse(root.payload).globalStandingsCutoffs);
 }
 
@@ -49,7 +49,7 @@ async function readIdentityMappings(db:D1Database):Promise<Record<string,Record<
  return mappings;
 }
 async function readInstanceLeaderboards(db:D1Database){
- const group=await db.prepare('SELECT id,payload FROM sessions').all<{id:string;payload:string}>();
+ const group=await db.prepare('SELECT id,payload FROM sessions WHERE deleted_at IS NULL').all<{id:string;payload:string}>();
  const sources=group.results.filter(item=>(JSON.parse(item.payload) as Session & {sessionType?:string}).sessionType!=='competitive').map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
  const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
@@ -65,7 +65,7 @@ async function readInstanceLeaderboards(db:D1Database){
 }
 async function readGlobalLeaderboards(db:D1Database,row:Row){
  await standingsRoot(db,row);
- const group=await db.prepare('SELECT id,payload FROM sessions WHERE owner=?').bind(row.owner).all<{id:string;payload:string}>();
+ const group=await db.prepare('SELECT id,payload FROM sessions WHERE owner=? AND deleted_at IS NULL').bind(row.owner).all<{id:string;payload:string}>();
  const sources=group.results.filter(item=>(JSON.parse(item.payload) as Session & {sessionType?:string}).sessionType!=='competitive').map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
  const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
@@ -80,7 +80,7 @@ export async function GET(request:Request){
    const token=request.headers.get('authorization')?.replace(/^Bearer /,'')||'';
    const auth=await env.DB.prepare('SELECT hash FROM admin_tokens WHERE hash=? AND session_id IS NULL AND expires_at>?').bind(await digest(token),Date.now()).first();
    if(!auth)return json({error:'Organizer access is required.'},401);
-   const rows=await env.DB.prepare("SELECT id,payload,created_at FROM sessions WHERE json_extract(payload,'$.endedAt') IS NULL ORDER BY created_at DESC LIMIT 50").all<{id:string;payload:string;created_at:number}>();
+   const rows=await env.DB.prepare("SELECT id,payload,created_at FROM sessions WHERE deleted_at IS NULL AND json_extract(payload,'$.endedAt') IS NULL ORDER BY created_at DESC LIMIT 50").all<{id:string;payload:string;created_at:number}>();
    return json({sessions:rows.results.map(row=>{const state=JSON.parse(row.payload) as Session & {sessionType?:string};return {id:row.id,title:state.title,club:state.club,sessionType:state.sessionType??'socialMix',createdAt:row.created_at};})});
   }
   if(url.searchParams.get('standings')==='leaderboards'&&!id)return json({leaderboards:await readInstanceLeaderboards(env.DB)});
