@@ -66,7 +66,7 @@ async function readInstanceLeaderboards(db:D1Database){
 async function readGlobalLeaderboards(db:D1Database,row:Row){
  await standingsRoot(db,row);
  const group=await db.prepare('SELECT id,payload FROM sessions WHERE owner=?').bind(row.owner).all<{id:string;payload:string}>();
- const sources=group.results.map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
+ const sources=group.results.filter(item=>(JSON.parse(item.payload) as Session & {sessionType?:string}).sessionType!=='competitive').map(item=>({id:item.id,...JSON.parse(item.payload) as Session})) as LeaderboardSessionSource[];
  const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
  const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
  const photos=Object.fromEntries(roster.results.map(member=>[member.id,member.photo||null]));
@@ -99,7 +99,7 @@ export async function GET(request:Request){
   }
   if(url.searchParams.get('standings')==='global')return json({rows:await readGlobalStandings(env.DB,row)});
   if(url.searchParams.get('standings')==='leaderboards')return json({leaderboards:await readGlobalLeaderboards(env.DB,row)});
-  const session=await withRealNames(env.DB,migrateDemoNames(JSON.parse(row.payload)) as Session);return json({session,serverTime:Date.now()});
+  const metadata=JSON.parse(row.payload) as {sessionType?:string};if(metadata.sessionType==='competitive')return json({error:'This is a Competitive session. Open its Competitive board.'},400);const session=await withRealNames(env.DB,migrateDemoNames(JSON.parse(row.payload)) as Session);return json({session,serverTime:Date.now()});
  }catch{return json({error:'Unable to load the live session.'},503);}
 }
 export async function POST(request:Request){
@@ -133,6 +133,7 @@ export async function POST(request:Request){
    await db.prepare('INSERT INTO sessions (id,owner,payload,revision,created_at) VALUES (?,?,?,?,?)').bind(s.id,owner,JSON.stringify(s),s.revision,Date.now()).run();return json({session:s,token:await issueToken(db),serverTime:Date.now()});
   }
   const id=String(body.id||'');const row=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();if(!row)return json({error:'Session not found.'},404);
+  if((JSON.parse(row.payload) as {sessionType?:string}).sessionType==='competitive')return json({error:'Use the Competitive API for this session.'},400);
   if(body.type==='selfCheckin')return json({error:'Check-in is handled by the session organizer.'},403);
   const token=request.headers.get('authorization')?.replace(/^Bearer /,'')||'';const auth=await db.prepare('SELECT hash FROM admin_tokens WHERE hash=? AND (session_id=? OR session_id IS NULL) AND expires_at>?').bind(await digest(token),id,Date.now()).first();if(!auth)return json({error:'Unlock organizer controls to make this change.'},401);
   if(body.type==='deleteGlobalPlayer'||body.type==='resetGlobalStandings'){
