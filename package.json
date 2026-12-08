@@ -13,7 +13,7 @@
     "deploy": "wrangler deploy --config dist/atr-q-dev/wrangler.json",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
-    "test:competitive": "node scripts/test-competitive.mjs"
+    "test:competitive": "node --experimental-strip-types scripts/test-competitive.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
