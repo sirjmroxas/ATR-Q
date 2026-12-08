@@ -64,8 +64,8 @@ export async function POST(request: Request) {
     }
     const current = JSON.parse(row.payload) as CompetitiveState;
     const next = applyCompetitiveAction(current, action, Date.now());
-    const updated = await env.DB.prepare("UPDATE competitive_sessions SET payload=?,revision=?,updated_at=? WHERE session_id=? AND revision=?")
-      .bind(JSON.stringify(next), next.revision, next.updatedAt, sessionId, row.revision).run();
+    const updated = await env.DB.prepare("UPDATE competitive_sessions SET payload=?,revision=?,updated_at=? WHERE session_id=? AND revision=? AND EXISTS (SELECT 1 FROM sessions WHERE id=? AND deleted_at IS NULL)")
+      .bind(JSON.stringify(next), next.revision, next.updatedAt, sessionId, row.revision, sessionId).run();
     if (!updated.meta.changes) return json({ error: "Competitive changed. Refresh and try again." }, 409);
     if (action.type === "endSession") {
       const parent = JSON.parse(session.payload) as Record<string, unknown>;
