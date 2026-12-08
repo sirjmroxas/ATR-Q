@@ -82,7 +82,7 @@ export default function CompetitivePage() {
     const player = playerById.get(id);
     const name = player?.name || "Player";
     return <span className="competitive-avatar" aria-hidden="true">
-      {player?.photo ? <img src={player.photo} alt="" /> : name.split(/\\s+/).map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase()}
+      {player?.photo ? <img src={player.photo} alt="" /> : name.split(/\s+/).map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase()}
     </span>;
   }
   function matchCard(match: CompetitiveMatch, index: number) {
