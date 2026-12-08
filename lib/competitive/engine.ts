@@ -140,31 +140,27 @@ function startNextOneTrueKingRound(state: CompetitiveState, now: number) {
     state.phase = "active";
     return;
   }
-  if (state.roundNumber === 2) {
-    const partners = takePlayers(state.queue, state.players, 2);
-    if (!partners) { state.phase = "awaiting_players"; return; }
-    const challengeGroup = takeFour(partners.queue, state.players);
-    if (!challengeGroup) { state.phase = "awaiting_players"; return; }
-    state.queue = challengeGroup.queue;
-    const [kingA, kingB] = state.coKings || [];
-    if (!kingA || !kingB) { state.phase = "awaiting_players"; return; }
-    state.roundNumber = 3;
-    const championship = createMatch(state, "championship", [[kingA, partners.ids[0]], [kingB, partners.ids[1]]], now);
-    const challenge = createMatch(state, "challenge", makeFreshTeams(challengeGroup.ids, state.players), now);
-    state.currentRound = { championshipMatchId: championship.id, challengeMatchId: challenge.id };
-    state.phase = "active";
-    return;
-  }
-  const kingId = state.kingId;
-  const previousPartnerId = state.kingPreviousPartnerId;
-  if (!kingId || !previousPartnerId) { state.phase = "awaiting_players"; return; }
-  const partners = takeKingPartners(state.queue, state.players, kingId, previousPartnerId);
-  if (!partners) { state.phase = "awaiting_players"; return; }
-  const challengeGroup = takeFour(partners.queue, state.players);
+
+  const contenders = state.titleContenders;
+  if (!contenders) { state.phase = "awaiting_players"; return; }
+  const challengeGroup = takeFour(state.queue, state.players);
   if (!challengeGroup) { state.phase = "awaiting_players"; return; }
   state.queue = challengeGroup.queue;
+
+  let championshipTeams: [string[], string[]];
+  if (state.roundNumber === 2) {
+    const coKings = state.coKings;
+    if (!coKings) { state.phase = "awaiting_players"; return; }
+    championshipTeams = makeCrossedTeams(coKings, [contenders[2], contenders[3]]);
+  } else {
+    const kingId = state.kingId;
+    const previousPartnerId = state.kingPreviousPartnerId;
+    if (!kingId || !previousPartnerId) { state.phase = "awaiting_players"; return; }
+    championshipTeams = makeCrossedTeams([kingId, previousPartnerId], [contenders[2], contenders[3]]);
+  }
+
   state.roundNumber += 1;
-  const championship = createMatch(state, "championship", [[kingId, partners.kingFresh], [previousPartnerId, partners.challengerFresh]], now);
+  const championship = createMatch(state, "championship", championshipTeams, now);
   const challenge = createMatch(state, "challenge", makeFreshTeams(challengeGroup.ids, state.players), now);
   state.currentRound = { championshipMatchId: championship.id, challengeMatchId: challenge.id };
   state.phase = "active";
@@ -199,30 +195,31 @@ function resolveLegacyRound(state: CompetitiveState, championship: CompetitiveMa
 function resolveOneTrueKingRound(state: CompetitiveState, championship: CompetitiveMatch, challenge: CompetitiveMatch, now: number) {
   const champWinner = championship.teams[championship.winner!] as [string, string];
   const champLoser = championship.teams[1 - championship.winner!] as [string, string];
-  returnChallengePlayers(state, challenge);
+  const challengeWinner = challenge.teams[challenge.winner!] as [string, string];
+  const challengeLoser = challenge.teams[1 - challenge.winner!] as [string, string];
+
+  // Both courts feed the next Championship round: winners are held for promotion/defense,
+  // while both losing teams return to the general queue.
+  addWaiting(state, [...champLoser, ...challengeLoser]);
 
   if (championship.round === 1) {
-    addWaiting(state, champLoser);
-    holdPlayers(state, champWinner);
-    const challengeWinner = challenge.teams[challenge.winner!] as [string, string];
+    holdPlayers(state, [...champWinner, ...challengeWinner]);
     state.titleContenders = [...champWinner, ...challengeWinner] as [string, string, string, string];
-    holdPlayers(state, challengeWinner);
   } else if (championship.round === 2) {
-    addWaiting(state, champLoser);
-    holdPlayers(state, champWinner);
+    holdPlayers(state, [...champWinner, ...challengeWinner]);
     state.coKings = [...champWinner];
-    delete state.titleContenders;
+    state.titleContenders = [...champWinner, ...challengeWinner] as [string, string, string, string];
   } else if (championship.round === 3) {
-    const king = champWinner.find((id) => state.coKings?.includes(id));
-    const coKingOpponent = champLoser.find((id) => state.coKings?.includes(id));
-    if (!king || !coKingOpponent) throw new Error("The coronation match must include both co-kings.");
+    const coKings = state.coKings;
+    const king = champWinner.find((id) => coKings?.includes(id));
+    const defeatedCoKing = champLoser.find((id) => coKings?.includes(id));
+    if (!king || !defeatedCoKing) throw new Error("The coronation match must include both co-kings.");
     const kingPartner = champWinner.find((id) => id !== king)!;
-    const losingPartner = champLoser.find((id) => id !== coKingOpponent)!;
-    addWaiting(state, [kingPartner, losingPartner]);
-    holdPlayers(state, [king, coKingOpponent]);
+    holdPlayers(state, [...champWinner, ...challengeWinner]);
     state.kingId = king;
-    state.kingPreviousPartnerId = coKingOpponent;
+    state.kingPreviousPartnerId = kingPartner;
     state.kingVictories = 1;
+    state.titleContenders = [...champWinner, ...challengeWinner] as [string, string, string, string];
     delete state.coKings;
   } else {
     const kingId = state.kingId;
@@ -233,12 +230,12 @@ function resolveOneTrueKingRound(state: CompetitiveState, championship: Competit
     if (!winnerHasKing && !winnerHasPreviousPartner) throw new Error("The winning team must include the King or their previous partner.");
     const newKingId = winnerHasKing ? kingId : previousPartnerId;
     const newPreviousPartnerId = champWinner.find((id) => id !== newKingId)!;
-    addWaiting(state, champLoser);
-    holdPlayers(state, [newKingId, newPreviousPartnerId]);
+    holdPlayers(state, [...champWinner, ...challengeWinner]);
     if (winnerHasKing) state.kingVictories = (state.kingVictories || 1) + 1;
     else state.kingVictories = 1;
     state.kingId = newKingId;
     state.kingPreviousPartnerId = newPreviousPartnerId;
+    state.titleContenders = [...champWinner, ...challengeWinner] as [string, string, string, string];
   }
   delete state.currentRound;
   state.phase = "awaiting_players";
