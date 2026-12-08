@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import "./competitive.css";
 import type { CompetitiveAction, CompetitiveState, CompetitiveMatch } from "../../lib/competitive/types";
 type MemberOption = { id: string; name: string; displayName: string; photo: string | null };
@@ -68,7 +68,7 @@ export default function CompetitivePage() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update Competitive."); void refresh(); }
     finally { setBusy(false); }
   }
-  async function addPlayers(event: React.FormEvent<HTMLFormElement>) {
+  async function addPlayers(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const dropins = names.split(/[\n,;]+/).map((name) => name.trim()).filter(Boolean);
     const selected = members.filter((member) => selectedMembers.includes(member.id));
