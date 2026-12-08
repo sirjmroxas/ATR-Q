@@ -78,17 +78,36 @@ export default function CompetitivePage() {
       photos: [...dropins.map(() => ""), ...selected.map((member) => member.photo || "")] });
     setNames(""); setSelectedMembers([]);
   }
-  function matchCard(match: CompetitiveMatch) {
+  function playerAvatar(id: string) {
+    const player = playerById.get(id);
+    const name = player?.name || "Player";
+    return <span className="competitive-avatar" aria-hidden="true">
+      {player?.photo ? <img src={player.photo} alt="" /> : name.split(/\s+/).map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase()}
+    </span>;
+  }
+  function matchCard(match: CompetitiveMatch, index: number) {
     const [scoreA, scoreB] = scores[match.id] || ["", ""];
-    return <article className={"competitive-court " + (match.court === "championship" ? "championship" : "")} key={match.id}>
-      <h3>{match.court === "championship" ? "Championship Court" : "Challenge Court"} · Round {match.round}</h3>
-      {match.teams.map((team, index) => <div key={index}>
-        <div className="competitive-team">{team.map((id) => <span className="competitive-player" key={id}>{playerById.get(id)?.name || "Player"}</span>)}</div>
-        {index === 0 && <div className="competitive-vs">VS</div>}
-      </div>)}
-      {match.status === "completed" ? <div className="competitive-score">{match.scoreA} – {match.scoreB}</div> : <>
-        <div className="competitive-status">{match.court === "championship" ? "Defending pair vs challengers" : "Next four from the queue"}</div>
-        {isOrganizer && <div className="competitive-form" style={{ gridTemplateColumns: "1fr 1fr", marginTop: 12 }}>
+    const isChampionship = match.court === "championship";
+    const isCompleted = match.status === "completed";
+    return <article className="competitive-court" key={match.id}>
+      <div className="competitive-court-top">
+        <div><span className="competitive-court-number">{String(index + 1).padStart(2, "0")}</span><h3>{isChampionship ? "Championship Court" : "Challenge Court"}</h3></div>
+        <span className={"competitive-court-badge " + (isCompleted ? "completed" : "live")}>{isCompleted ? "Completed" : "In play"}</span>
+      </div>
+      <div className="competitive-court-visual">
+        <div className="competitive-court-lines"><span/><span/><span/></div>
+        {match.teams.map((team, teamIndex) => <div className="competitive-court-team" key={teamIndex}>
+          <span className="competitive-team-label">TEAM {teamIndex === 0 ? "A" : "B"}</span>
+          {team.map((id) => <div className="competitive-court-player" key={id}>
+            {playerAvatar(id)}
+            <strong>{playerById.get(id)?.name || "Player"}</strong>
+          </div>)}
+        </div>)}
+        <span className="competitive-net-vs">VS</span>
+      </div>
+      {isCompleted ? <div className="competitive-court-note"><strong>Final score</strong><span>{match.scoreA} – {match.scoreB}</span></div> : <>
+        <div className="competitive-court-note">{isChampionship ? "Defending pair vs challengers" : "Next four from the queue"}</div>
+        {isOrganizer && <div className="competitive-form competitive-score-form">
           <label>Team A score<input type="number" min="0" max="99" value={scoreA} onChange={(event) => setScores((current) => ({ ...current, [match.id]: [event.target.value, current[match.id]?.[1] || ""] }))} /></label>
           <label>Team B score<input type="number" min="0" max="99" value={scoreB} onChange={(event) => setScores((current) => ({ ...current, [match.id]: [current[match.id]?.[0] || "", event.target.value] }))} /></label>
           <button className="competitive-button" style={{ gridColumn: "1 / -1" }} disabled={busy || scoreA === "" || scoreB === ""} onClick={() => void mutate({ type: "finishMatch", matchId: match.id, scoreA: Number(scoreA), scoreB: Number(scoreB) }, "Score saved.")}>Record score</button>
@@ -106,7 +125,7 @@ export default function CompetitivePage() {
     {error && <div className="competitive-alert" role="alert">{error}</div>}
     <div className="competitive-grid">
       <section className="competitive-card"><h2>Live courts</h2>
-        {currentMatches.length ? <div className="competitive-courts">{currentMatches.map(matchCard)}</div> :
+        {currentMatches.length ? <div className="competitive-courts">{currentMatches.map((match, index) => matchCard(match, index))}</div> :
           <div className="competitive-muted">{state.phase === "waiting" ? "Check in at least eight players, then start the opening round." :
             state.phase === "awaiting_players" ? "The winners are waiting for four more queue players before the next synchronized round." :
             state.phase === "ended" ? "This Competitive session has ended." : "Waiting for the current round to resolve."}</div>}
@@ -116,8 +135,13 @@ export default function CompetitivePage() {
         {isOrganizer && state.phase !== "ended" && <div className="competitive-toolbar"><button className="competitive-button danger" disabled={busy} onClick={() => { if (window.confirm("End this Competitive session?")) void mutate({ type: "endSession" }); }}>End session</button></div>}
       </section>
       <section className="competitive-card"><h2>Waiting queue <span>{queuePlayers.length}</span></h2><div className="competitive-queue">
-        {queuePlayers.map((player) => <span className="competitive-player" key={player.id}>{player.name}{player.linkedPartnerId ? " · linked" : ""}</span>)}
-        {!queuePlayers.length && <span className="competitive-muted">Nobody waiting right now.</span>}
+        {queuePlayers.map((player, index) => <div className="competitive-queue-player" key={player.id}>
+          <span className="competitive-queue-position">{index + 1}</span>
+          {playerAvatar(player.id)}
+          <span className="competitive-queue-identity"><strong>{player.name}</strong><small>{player.linkedPartnerId ? "Linked partnership" : "Waiting to play"}</small></span>
+          <span className="competitive-queue-status">Waiting</span>
+        </div>)}
+        {!queuePlayers.length && <div className="competitive-queue-empty"><span className="competitive-muted">Nobody waiting right now.</span></div>}
       </div>{state.phase === "awaiting_players" && <p className="competitive-muted" style={{ marginTop: 12 }}>Four eligible players are needed to start the next round.</p>}
       <div className="competitive-muted" style={{ marginTop: 14 }}>{state.players.length} checked in · {state.players.filter((player) => player.status === "playing").length} on court</div></section>
     </div>
