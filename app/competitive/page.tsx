@@ -182,7 +182,7 @@ export default function CompetitivePage() {
   if (!state) return <main className="competitive-page"><div className="competitive-shell"><h1>Competitive</h1><p>{error || "Loading the courts…"}</p></div></main>;
   return <main className="competitive-page"><div className="competitive-shell">
     <header className="competitive-header"><a className="competitive-brand" href="/"><img src="/atherton-footer-crest.png" alt="" /><span><small>ATHERTON PICKLEBALL CLUB</small><strong>{state.title}</strong></span></a><span className="competitive-kicker">{playerView ? "LIVE PLAYER VIEW · READ ONLY" : "COMPETITIVE · KING OF THE COURT"}</span></header>
-    <section className="competitive-intro"><div><span className="eyebrow">TWO COURTS. ONE LADDER.</span><h1>King of the Court</h1><p>{state.oneTrueKing === true ? "Qualify, crown one King, then defend the title with a new partner every round." : "Championship winners defend. Challenge winners advance. Both courts move together."}</p></div>
+    <section className="competitive-intro"><div><h1>King of the Court</h1></div>
       {isOrganizer && <div className="competitive-intro-actions"><button className="competitive-button secondary" onClick={() => { setShareNotice(""); setModal("share"); }}><QrCode size={16}/>Share player view</button><button className="competitive-button" onClick={() => void openCheckin()} disabled={busy}><UserPlus size={16}/>Check in players</button>{state.oneTrueKing !== true && <button className="competitive-button secondary" onClick={() => { setError(""); setFirstLink(""); setSecondLink(""); setModal("link"); }} disabled={busy}><Users size={16}/>Link players</button>}</div>}
     </section>
     {isOrganizer && state.phase === "waiting" && <section className="competitive-mode-setting">
