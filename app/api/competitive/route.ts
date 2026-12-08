@@ -52,7 +52,10 @@ export async function POST(request: Request) {
       const roster = await env.DB.prepare("SELECT id,name,display_name,photo FROM members WHERE show_on_checkin=1 AND id IN (" + slots + ")")
         .bind(...ids).all<{ id: string; name: string; display_name: string | null; photo: string | null }>();
       if (roster.results.length !== ids.length) return json({ error: "One or more selected members are unavailable for check-in." }, 400);
-      const dropins = action.names;
+      const dropinCount = action.memberIds.filter((id) => !id).length;
+      const dropins = action.names.slice(0, dropinCount);
+      const currentState = JSON.parse(row.payload) as CompetitiveState;
+      if (currentState.players.some((player) => ids.includes(player.memberId || "") && player.status !== "checkedOut")) return json({ error: "A selected member is already checked in to this session." }, 409);
       action = { ...action, names: [...dropins, ...roster.results.map((member) => member.display_name || member.name)],
         memberIds: [...dropins.map(() => ""), ...roster.results.map((member) => member.id)],
         photos: [...dropins.map(() => ""), ...roster.results.map((member) => member.photo || "")] };
