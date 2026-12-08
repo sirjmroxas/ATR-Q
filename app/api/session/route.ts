@@ -132,7 +132,7 @@ export async function POST(request:Request){
    s.globalStandingsRoot=rootId??s.id;
    await db.prepare('INSERT INTO sessions (id,owner,payload,revision,created_at) VALUES (?,?,?,?,?)').bind(s.id,owner,JSON.stringify(s),s.revision,Date.now()).run();return json({session:s,token:await issueToken(db),serverTime:Date.now()});
   }
-  const id=String(body.id||'');const row=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=?').bind(id).first<Row>();if(!row)return json({error:'Session not found.'},404);
+  const id=String(body.id||'');const row=await db.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND deleted_at IS NULL').bind(id).first<Row>();if(!row)return json({error:'Session not found.'},404);
   if((JSON.parse(row.payload) as {sessionType?:string}).sessionType==='competitive')return json({error:'Use the Competitive API for this session.'},400);
   if(body.type==='selfCheckin')return json({error:'Check-in is handled by the session organizer.'},403);
   const token=request.headers.get('authorization')?.replace(/^Bearer /,'')||'';const auth=await db.prepare('SELECT hash FROM admin_tokens WHERE hash=? AND (session_id=? OR session_id IS NULL) AND expires_at>?').bind(await digest(token),id,Date.now()).first();if(!auth)return json({error:'Unlock organizer controls to make this change.'},401);
