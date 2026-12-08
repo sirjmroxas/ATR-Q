@@ -43,7 +43,7 @@ function addLeaderboardPhotos<T extends { classic: Array<{memberId:string}>; win
 }
 
 async function readIdentityMappings(db:D1Database):Promise<Record<string,Record<string,string>>>{
- const rows=await db.prepare('SELECT session_id,guest_player_id,member_id FROM player_identity_mappings WHERE undone_at IS NULL').all<{session_id:string;guest_player_id:string;member_id:string}>();
+ const rows=await db.prepare('SELECT session_id,guest_player_id,member_id FROM player_identity_mappings WHERE undone_at IS NULL AND session_id IN (SELECT id FROM sessions WHERE deleted_at IS NULL)').all<{session_id:string;guest_player_id:string;member_id:string}>();
  const mappings:Record<string,Record<string,string>>={};
  for(const row of rows.results)(mappings[row.session_id]??={})[row.guest_player_id]=row.member_id;
  return mappings;
