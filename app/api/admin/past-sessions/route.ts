@@ -82,6 +82,7 @@ export async function POST(request: Request) {
       if (existing.deleted_at !== null) return json({ error: 'This session has already been deleted.' }, 409);
       return json({ error: 'Only ended sessions can be deleted.' }, 409);
     }
+    try { await env.DB.prepare("DELETE FROM trivia_snapshots WHERE id='club'").run(); } catch { /* Trivia cache is optional and will be rebuilt on the next leaderboard load. */ }
     return json({ ok: true, sessionId });
   } catch {
     return json({ error: 'Unable to delete this session.' }, 503);
