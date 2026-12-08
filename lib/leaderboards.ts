@@ -91,12 +91,6 @@ type DuoTotals = {
   losses: number;
 };
 
-type TeammatePairTotals = {
-  memberIds: [string, string];
-  names: [string, string];
-  games: number;
-};
-
 type QuartetTotals = {
   memberIds: [string, string, string, string];
   names: [string, string, string, string];
@@ -148,7 +142,6 @@ export function globalLeaderboards(
   const gamesBySession = new Map<string, Map<string, number>>();
   const endSessionCounts = new Map<string, number>();
   const earlyArrivalCounts = new Map<string, number>();
-  const teammatePairs = new Map<string, TeammatePairTotals>();
   const quartets = new Map<string, QuartetTotals>();
 
   const memberFor = (memberId: string, name: string, at: number) => {
@@ -203,27 +196,6 @@ export function globalLeaderboards(
         const connections = socialConnections.get(memberId) ?? new Set<string>();
         for (const otherId of gameMembers) if (otherId !== memberId) connections.add(otherId);
         socialConnections.set(memberId, connections);
-      }
-
-      // Count distinct teammates by stable member identity, independently of wins/losses.
-      for (const [teamIndex, team] of ids.entries()) {
-        const teamMembers = [...new Set(team.filter(Boolean))];
-        if (teamMembers.length === 2) {
-          const sortedIds = [...teamMembers].sort((a, b) => a.localeCompare(b)) as unknown as [string, string];
-          const key = pairKey(sortedIds[0], sortedIds[1]);
-          let pair = teammatePairs.get(key);
-          if (!pair) {
-            const nameById = new Map<string, string>();
-            team.forEach((memberId, playerIndex) => nameById.set(memberId, names[teamIndex]?.[playerIndex] || memberId));
-            pair = {
-              memberIds: sortedIds,
-              names: sortedIds.map(memberId => nameById.get(memberId) || memberId) as unknown as [string, string],
-              games: 0,
-            };
-            teammatePairs.set(key, pair);
-          }
-          pair.games++;
-        }
       }
 
       // A foursome is the same four members appearing in one completed doubles game,
