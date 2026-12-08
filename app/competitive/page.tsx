@@ -186,7 +186,7 @@ export default function CompetitivePage() {
       <section className="competitive-card"><h2>Live courts</h2>
         {currentMatches.length ? <div className="competitive-courts">{currentMatches.map((match, index) => matchCard(match, index))}</div> :
           <div className="competitive-muted">{state.phase === "waiting" ? "Check in at least eight players, then start the opening round." :
-            state.phase === "awaiting_players" ? "The winners are waiting for four more queue players before the next synchronized round." :
+            state.phase === "awaiting_players" ? (state.oneTrueKing !== false && state.roundNumber >= 2 ? "Waiting for six queue players: two fresh Championship partners and four Challenge Court players." : "The winners are waiting for four more queue players before the next synchronized round.") :
             state.phase === "ended" ? "This Competitive session has ended." : "Waiting for the current round to resolve."}</div>}
         {state.phase === "awaiting_players" && state.defendingPair && state.challengerPair &&
           <div className="competitive-success" style={{ marginTop: 14 }}>Championship pair: {state.defendingPair.map((id) => playerById.get(id)?.name).join(" & ")} · Challengers: {state.challengerPair.map((id) => playerById.get(id)?.name).join(" & ")}</div>}
