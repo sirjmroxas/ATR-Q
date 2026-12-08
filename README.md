@@ -6,13 +6,13 @@ A mobile-first pickleball open-play manager for The Atherton Pickleball Club. Th
 
 - The home page offers **For Organizers**, **For Members**, and **Live Demo**. The demo opens a local 24-player, two-court sample saved on the current device; its demo-only organizer PIN is **1234**.
 - **For Organizers** is protected by one club-wide four-digit PIN configured as the Cloudflare Worker secret `ORGANIZER_PIN`. The same PIN unlocks organizer access across all sessions. Set it with `npx wrangler secret put ORGANIZER_PIN` for the deployed Worker; do not put the PIN in source code or `wrangler.jsonc`.
-- **Start Session** creates a durable shared session without asking for a separate PIN. Optionally include the demo lineup; otherwise the session starts empty. **Active Sessions** lists sessions that have not ended and opens the selected organizer dashboard. **Manage Members** opens the club roster. Admins can create and edit member records, retrieve each member's profile link and PIN, and control whether they appear during check-in. **For Members** opens immediate self-registration; members receive a private profile link and six-digit PIN to update their display name and photo.
+- **Start Session** lets organizers choose **Social Mix** or **Competitive**. Social Mix continues to use the existing rotation engine. Competitive opens its own King of the Court board, reserves both courts, and stores its queue and match history separately. Both session types use the same club check-in directory and organizer PIN. **Active Sessions** lists sessions that have not ended and opens the selected organizer dashboard. **Manage Members** opens the club roster. Admins can create and edit member records, retrieve each member's profile link and PIN, and control whether they appear during check-in. **For Members** opens immediate self-registration; members receive a private profile link and six-digit PIN to update their display name and photo.
 - Save the session URL. Organizer devices use the shared club PIN; **Player QR code** shares a session-specific read-only URL. Players do not need to sign in.
 - Shared sessions poll the server every 2.5 seconds. The board caches its last received state and visibly reports a lost connection. Organizer changes are blocked while disconnected.
-- Check in existing club members from the roster or add drop-in names as free text. Member IDs are stored with session participation; drop-ins remain session-only. Skill level is optional. Waiting players can take a break without losing match history.
+- Check in existing club members from the roster or add drop-in names as free text. Member IDs are stored with session participation; drop-ins remain session-only. Skill level is optional. In Competitive, organizers can link two waiting players into a persistent partnership; links remain until an organizer unlinks them. Waiting players can take a break without losing match history.
 - End games with optional scores. Use **End both games**, then **Fill all open courts** for batch assignment. Use a single court's **Start game** for staggered games. Swapping players keeps the existing clock running.
 - Settings include club name, session title, logo upload, primary/accent hex colors, court names, low-ratio scoring, organizer access locking, demo loading, simulated rounds, and session reset.
-- The player board offers courtside QR mode, full screen, live clocks, lineups, waits, games played, and unique players met. The fairness page shows partner and opponent matrices. History supports CSV export.
+- The Social Mix player board offers courtside QR mode, full screen, live clocks, lineups, waits, games played, and unique players met. The fairness page shows partner and opponent matrices. History supports CSV export. Competitive uses a separate board and two-court synchronized King of the Court progression: both opening games must finish before winners advance, the Championship winner defends, the Challenge winner becomes the challenger, and both losing teams return to the queue. Competitive scores are captured numerically; DUPR export is not part of this first iteration.
 
 ## Pacing and fair rotation
 
@@ -41,6 +41,7 @@ npm ci
 npm run dev -- --port 5173 --hostname 127.0.0.1
 node node_modules/typescript/bin/tsc --noEmit
 node --experimental-strip-types scripts/test-engine.mjs
+node --experimental-strip-types scripts/test-competitive.mjs
 npm run build
 ```
 
