@@ -175,3 +175,22 @@
 .competitive-history-hide{display:none}
 .competitive-history-disclosure[open] .competitive-history-show{display:none}
 .competitive-history-disclosure[open] .competitive-history-hide{display:inline}
+
+
+/* Distinguish the title court without changing the shared court layout. */
+.competitive-court.championship{border:1px solid #c5a75b;border-top:4px solid #d2b45f;box-shadow:0 5px 16px #9b7a2a18}
+.competitive-court.challenge{border-top:4px solid #7896b8}
+.competitive-court-heading{display:flex;align-items:center;gap:10px;min-width:0}
+.competitive-court-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.competitive-court-title h3{display:flex;align-items:center;gap:7px}
+.competitive-court.championship .competitive-court-title h3 svg{color:#e4c66f;flex-shrink:0}
+.competitive-court-role{display:inline-flex;align-items:center;padding:4px 7px;border-radius:3px;font-size:8px;font-weight:800;letter-spacing:1.1px;white-space:nowrap}
+.competitive-court-role.title{border:1px solid #d5b76566;background:#d5b7651c;color:#e8ce83}
+.competitive-court-role.next{border:1px solid #8eabc733;background:#8eabc71a;color:#b8cce3}
+.competitive-team-label.defending{display:inline-flex;align-items:center;gap:5px;color:#e4ca7e;font-weight:800;letter-spacing:1.1px}
+.competitive-team-label.defending:before{content:"";width:5px;height:5px;border-radius:50%;background:#d9b85e;box-shadow:0 0 0 3px #d9b85e24}
+.competitive-court.championship .competitive-court-team:nth-of-type(3) .competitive-avatar{background:#b99a4e;color:#172f4b;border-color:#e1c778}
+@media(max-width:620px){
+  .competitive-court-title{gap:6px}
+  .competitive-court-role{font-size:7px;padding:4px 6px}
+}

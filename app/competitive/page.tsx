@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Search, X, UserPlus, Users } from "lucide-react";
+import { Search, X, UserPlus, Users, Crown } from "lucide-react";
 import "./competitive.css";
 import type { CompetitiveAction, CompetitiveState, CompetitiveMatch } from "../../lib/competitive/types";
 type MemberOption = { id: string; name: string; displayName: string; photo: string | null };
@@ -135,15 +135,15 @@ export default function CompetitivePage() {
   function matchCard(match: CompetitiveMatch, index: number) {
     const isChampionship = match.court === "championship";
     const isCompleted = match.status === "completed";
-    return <article className="competitive-court" key={match.id}>
+    return <article className={"competitive-court " + (isChampionship ? "championship" : "challenge")} key={match.id}>
       <div className="competitive-court-top">
-        <div><span className="competitive-court-number">{String(index + 1).padStart(2, "0")}</span><h3>{isChampionship ? "Championship Court" : "Challenge Court"}</h3></div>
+        <div className="competitive-court-heading"><span className="competitive-court-number">{String(index + 1).padStart(2, "0")}</span><div className="competitive-court-title"><h3>{isChampionship && <Crown size={16} aria-hidden="true"/>}{isChampionship ? "Championship Court" : "Challenge Court"}</h3><span className={"competitive-court-role " + (isChampionship ? "title" : "next")}>{isChampionship ? "TITLE COURT" : "NEXT CHALLENGERS"}</span></div></div>
         <span className={"competitive-court-badge " + (isCompleted ? "completed" : "live")}>{isCompleted ? "Completed" : "In play"}</span>
       </div>
       <div className="competitive-court-visual">
         <div className="competitive-court-lines"><span/><span/><span/></div>
         {match.teams.map((team, teamIndex) => <div className="competitive-court-team" key={teamIndex}>
-          <span className="competitive-team-label">TEAM {teamIndex === 0 ? "A" : "B"}</span>
+          <span className={"competitive-team-label " + (isChampionship && match.round > 1 && teamIndex === 0 ? "defending" : "")}>{isChampionship && match.round > 1 ? (teamIndex === 0 ? "DEFENDING CHAMPIONS" : "CHALLENGERS") : "TEAM " + (teamIndex === 0 ? "A" : "B")}</span>
           {team.map((id) => <div className="competitive-court-player" key={id}>
             {playerAvatar(id)}
             <strong>{playerById.get(id)?.name || "Player"}</strong>
