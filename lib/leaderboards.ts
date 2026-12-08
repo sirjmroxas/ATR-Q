@@ -6,6 +6,8 @@ export type CompletedLeaderboardSession = {
   sessionKey: string;
   sessionId: string;
   completedAt: number;
+  title?: string;
+  players?: Session['players'];
   history: Game[];
 };
 
@@ -55,7 +57,7 @@ export type DuoLeaderboardRow = {
 };
 
 export type AllTimeTriviaFact = {
-  id: 'sessions' | 'teammates' | 'besties' | 'quartet';
+  id: string;
   title: string;
   detail: string;
 };
@@ -127,7 +129,7 @@ export function completedLeaderboardSessions(sources: LeaderboardSessionSource[]
     }
     if (typeof source.endedAt === 'number' && Number.isFinite(source.endedAt)) {
       const sessionKey = source.id + ':' + source.createdAt;
-      snapshots.set(sessionKey, { sessionKey, sessionId: source.id, completedAt: source.endedAt, history: source.history });
+      snapshots.set(sessionKey, { sessionKey, sessionId: source.id, completedAt: source.endedAt, title: source.title, players: source.players, history: source.history });
     }
   }
   return [...snapshots.values()].sort((a, b) => a.completedAt - b.completedAt);
@@ -140,7 +142,10 @@ export function globalLeaderboards(
 ): GlobalLeaderboards {
   const members = new Map<string, MemberTotals>();
   const duos = new Map<string, DuoTotals>();
-  const teammates = new Map<string, Set<string>>();
+  const socialConnections = new Map<string, Set<string>>();
+  const gamesBySession = new Map<string, Map<string, number>>();
+  const endSessionCounts = new Map<string, number>();
+  const earlyArrivalCounts = new Map<string, number>();
   const teammatePairs = new Map<string, TeammatePairTotals>();
   const quartets = new Map<string, QuartetTotals>();
 
@@ -158,6 +163,23 @@ export function globalLeaderboards(
 
   for (const session of completedLeaderboardSessions(sources)) {
     const attended = new Set<string>();
+    const presentAtEnd = new Set<string>();
+    const earlyArrivals = new Set<string>();
+    const roster = session.players ?? [];
+    const firstEightPlayerIds = new Set([...roster]
+      .sort((a, b) => (a.joinedAt ?? Number.MAX_SAFE_INTEGER) - (b.joinedAt ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id))
+      .slice(0, 8)
+      .map(player => player.id));
+
+    for (const player of roster) {
+      const memberId = player.memberId?.trim() || identityMappings[session.sessionId]?.[player.id] || '';
+      if (!memberId) continue;
+      memberFor(memberId, player.realName || player.name, player.joinedAt || session.completedAt);
+      attended.add(memberId);
+      if (player.status !== 'checkedOut') presentAtEnd.add(memberId);
+      if (firstEightPlayerIds.has(player.id)) earlyArrivals.add(memberId);
+    }
+
     for (const game of session.history) {
       if (!isCompletedGame(game)) continue;
       if (!Array.isArray(game.teams) || game.teams.length !== 2 ||
@@ -173,14 +195,17 @@ export function globalLeaderboards(
       }));
       const names = game.names.map(team => team.map(name => typeof name === 'string' ? name.trim() : ''));
 
+      // Count everyone a player has shared a completed game with, teammates and opponents.
+      const gameMembers = [...new Set(ids.flat().filter(Boolean))];
+      for (const memberId of gameMembers) {
+        const connections = socialConnections.get(memberId) ?? new Set<string>();
+        for (const otherId of gameMembers) if (otherId !== memberId) connections.add(otherId);
+        socialConnections.set(memberId, connections);
+      }
+
       // Count distinct teammates by stable member identity, independently of wins/losses.
       for (const [teamIndex, team] of ids.entries()) {
         const teamMembers = [...new Set(team.filter(Boolean))];
-        for (const memberId of teamMembers) {
-          const partners = teammates.get(memberId) ?? new Set<string>();
-          for (const partnerId of teamMembers) if (partnerId !== memberId) partners.add(partnerId);
-          teammates.set(memberId, partners);
-        }
         if (teamMembers.length === 2) {
           const sortedIds = [...teamMembers].sort((a, b) => a.localeCompare(b)) as unknown as [string, string];
           const key = pairKey(sortedIds[0], sortedIds[1]);
@@ -228,6 +253,9 @@ export function globalLeaderboards(
         const row = memberFor(memberId, names[teamIndex]?.[playerIndex] || memberId, game.endedAt);
         row.games++;
         attended.add(memberId);
+        const sessionGames = gamesBySession.get(memberId) ?? new Map<string, number>();
+        sessionGames.set(session.sessionKey, (sessionGames.get(session.sessionKey) ?? 0) + 1);
+        gamesBySession.set(memberId, sessionGames);
       }));
 
       const registeredIds = ids.flat().filter(Boolean);
@@ -270,6 +298,8 @@ export function globalLeaderboards(
       });
     }
     for (const memberId of attended) members.get(memberId)?.sessions.add(session.sessionKey);
+    for (const memberId of presentAtEnd) endSessionCounts.set(memberId, (endSessionCounts.get(memberId) ?? 0) + 1);
+    for (const memberId of earlyArrivals) earlyArrivalCounts.set(memberId, (earlyArrivalCounts.get(memberId) ?? 0) + 1);
   }
 
   const nameFor = (id: string, fallback: string) => currentNames[id]?.trim() || fallback;
@@ -347,36 +377,62 @@ export function globalLeaderboards(
   });
 
   const trivia: AllTimeTriviaFact[] = [];
+
   const mostSessions = bySessions[0];
   if (mostSessions?.sessions) {
     trivia.push({
       id: 'sessions',
-      title: 'Sabi mo rest day?',
-      detail: `${mostSessions.name} has joined ${mostSessions.sessions} completed sessions.`,
+      title: 'Akala Ko Rest Day',
+      detail: `${mostSessions.name} has attended ${mostSessions.sessions} sessions.`,
     });
   }
 
-  const socialButterfly = [...teammates.entries()]
-    .map(([memberId, partners]) => ({ memberId, count: partners.size }))
+  const mostGamesOverall = byGames[0];
+  if (mostGamesOverall?.games) {
+    trivia.push({
+      id: 'most-games-overall',
+      title: 'Game Machine',
+      detail: `${mostGamesOverall.name} has played ${mostGamesOverall.games} games across completed sessions.`,
+    });
+  }
+
+  const netWinsLeader = classic.filter(row => row.rank === 1);
+  if (netWinsLeader.length) {
+    trivia.push({
+      id: 'net-wins',
+      title: 'Classic Champion',
+      detail: netWinsLeader.map(row => `${row.name} (${row.netWins > 0 ? '+' : ''}${row.netWins} net wins)`).join(' · '),
+    });
+  }
+
+  const winPercentageLeader = winPercentage.filter(row => row.rank === 1);
+  if (winPercentageLeader.length) {
+    trivia.push({
+      id: 'win-percentage',
+      title: 'Win% Leader',
+      detail: winPercentageLeader.map(row => `${row.name} (${(row.winPercentage * 100).toFixed(1)}% across ${row.games} games)`).join(' · '),
+    });
+  }
+
+  const dynamicDuoLeaders = dynamicDuos.filter(row => row.rank === 1);
+  if (dynamicDuoLeaders.length) {
+    trivia.push({
+      id: 'dynamic-duo',
+      title: 'Dynamic Duo',
+      detail: dynamicDuoLeaders.map(row =>
+        `${row.names[0]} and ${row.names[1]} have played ${row.games} games together with a ${(row.winPercentage * 100).toFixed(1)}% win rate.`
+      ).join(' '),
+    });
+  }
+
+  const socialButterfly = [...socialConnections.entries()]
+    .map(([memberId, players]) => ({ memberId, count: players.size }))
     .sort((a, b) => b.count - a.count || nameFor(a.memberId, a.memberId).localeCompare(nameFor(b.memberId, b.memberId)))[0];
   if (socialButterfly?.count) {
     trivia.push({
-      id: 'teammates',
+      id: 'social-butterfly',
       title: 'The Social Butterfly',
-      detail: `${nameFor(socialButterfly.memberId, socialButterfly.memberId)} has partnered with ${socialButterfly.count} different players.`,
-    });
-  }
-
-  const besties = [...teammatePairs.values()]
-    .filter(row => row.games >= DUO_MIN_GAMES)
-    .sort((a, b) => b.games - a.games ||
-      nameFor(a.memberIds[0], a.names[0]).localeCompare(nameFor(b.memberIds[0], b.names[0])) ||
-      nameFor(a.memberIds[1], a.names[1]).localeCompare(nameFor(b.memberIds[1], b.names[1])))[0];
-  if (besties) {
-    trivia.push({
-      id: 'besties',
-      title: 'Besties yarn?',
-      detail: `${nameFor(besties.memberIds[0], besties.names[0])} and ${nameFor(besties.memberIds[1], besties.names[1])} have played ${besties.games} games together.`,
+      detail: `${nameFor(socialButterfly.memberId, socialButterfly.memberId)} has shared the court with ${socialButterfly.count} different players.`,
     });
   }
 
@@ -391,6 +447,55 @@ export function globalLeaderboards(
       id: 'quartet',
       title: 'Kayo nanaman?',
       detail: `${names.join(', ')} have crossed paths in ${repeatedQuartet.games} games.`,
+    });
+  }
+
+  const lastManStanding = [...endSessionCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || nameFor(a[0], a[0]).localeCompare(nameFor(b[0], b[0])));
+  if (lastManStanding.length && lastManStanding[0][1] > 0) {
+    const leaders = lastManStanding.filter(([, count]) => count === lastManStanding[0][1]);
+    trivia.push({
+      id: 'last-man-standing',
+      title: 'Last Man Standing',
+      detail: leaders.map(([memberId, count]) => `${nameFor(memberId, memberId)} (${count} sessions)`).join(' · '),
+    });
+  }
+
+  const sessionGameLeaders = [...gamesBySession.entries()].flatMap(([memberId, sessions]) =>
+    [...sessions.entries()].map(([sessionKey, games]) => ({ memberId, games, sessionKey }))
+  ).sort((a, b) => b.games - a.games || nameFor(a.memberId, a.memberId).localeCompare(nameFor(b.memberId, b.memberId)));
+  if (sessionGameLeaders.length && sessionGameLeaders[0].games > 0) {
+    const maxGames = sessionGameLeaders[0].games;
+    const leaders = [...new Map(sessionGameLeaders.filter(row => row.games === maxGames)
+      .map(row => [row.memberId, row])).values()];
+    trivia.push({
+      id: 'games-in-session',
+      title: 'Kaya Pa, Bes?',
+      detail: `${leaders.map(row => nameFor(row.memberId, row.memberId)).join(', ')} played ${maxGames} games in a single session.`,
+    });
+  }
+
+  const alwaysThere = [...members.values()]
+    .filter(row => row.sessions.size >= 3 && earlyArrivalCounts.get(row.memberId) === row.sessions.size)
+    .sort((a, b) => b.sessions.size - a.sessions.size || nameFor(a.memberId, a.name).localeCompare(nameFor(b.memberId, b.name)));
+  if (alwaysThere.length) {
+    const topSessions = alwaysThere[0].sessions.size;
+    const leaders = alwaysThere.filter(row => row.sessions.size === topSessions);
+    trivia.push({
+      id: 'always-on-time',
+      title: 'Always There When You Call, Always On Time',
+      detail: leaders.map(row => `${nameFor(row.memberId, row.name)} (${row.sessions.size} sessions)`).join(' · ') +
+        ' checked in among the first 8 in every session attended.',
+    });
+  }
+
+  const oneSessionVisitors = [...members.values()].filter(row => row.sessions.size === 1);
+  if (oneSessionVisitors.length) {
+    const selected = oneSessionVisitors[Math.floor(Math.random() * oneSessionVisitors.length)];
+    trivia.push({
+      id: 'baby-come-back',
+      title: 'Baby Come Back...',
+      detail: `${nameFor(selected.memberId, selected.name)} has attended one session. We hope to see them again soon!`,
     });
   }
 
