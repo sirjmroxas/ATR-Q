@@ -1,14 +1,20 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Search, X, UserPlus, Users, Crown } from "lucide-react";
+import { Search, X, UserPlus, Users, Crown, QrCode, Copy, ExternalLink } from "lucide-react";
+import qrGenerator from "../../lib/qr-generator";
 import "./competitive.css";
 import type { CompetitiveAction, CompetitiveState, CompetitiveMatch } from "../../lib/competitive/types";
 type MemberOption = { id: string; name: string; displayName: string; photo: string | null };
 type ApiData = { state?: CompetitiveState; members?: MemberOption[]; error?: string };
-type ModalType = "checkin" | "link" | "winner" | null;
+type ModalType = "checkin" | "link" | "winner" | "share" | null;
 const initials = (name: string) => name.split(/\s+/).map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+function QR({ url, size = 240 }: { url: string; size?: number }) {
+  const data = useMemo(() => { const qr = qrGenerator(0, "M"); qr.addData(url); qr.make(); let path = ""; const count = qr.getModuleCount(); for (let y = 0; y < count; y++) for (let x = 0; x < count; x++) if (qr.isDark(y, x)) path += `M${x + 4} ${y + 4}h1v1h-1z`; return { path, size: count + 8 }; }, [url]);
+  return <svg role="img" aria-label="Scan to open the live Competitive player view" width={size} height={size} viewBox={`0 0 ${data.size} ${data.size}`} shapeRendering="crispEdges"><rect width={data.size} height={data.size} fill="#fff"/><path d={data.path} fill="#06234a"/></svg>;
+}
 export default function CompetitivePage() {
   const [sessionId, setSessionId] = useState("");
+  const [playerView, setPlayerView] = useState(false);
   const [token, setToken] = useState("");
   const [state, setState] = useState<CompetitiveState | null>(null);
   const [members, setMembers] = useState<MemberOption[]>([]);
@@ -25,10 +31,17 @@ export default function CompetitivePage() {
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(0);
   const [modal, setModal] = useState<ModalType>(null);
-  const isOrganizer = !!token;
+  const [shareNotice, setShareNotice] = useState("");
+  const isOrganizer = !!token && !playerView;
+  const playerUrl = typeof window !== "undefined" && sessionId ? `${window.location.origin}/competitive?session=${encodeURIComponent(sessionId)}&view=board` : "";
+  async function copyPlayerLink() {
+    try { await navigator.clipboard.writeText(playerUrl); setShareNotice("Player link copied."); }
+    catch { setShareNotice("Select and copy the player link above."); }
+  }
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setSessionId(params.get("session") || "");
+    setPlayerView(params.get("view") === "board");
     setToken(sessionStorage.getItem("atr-club-token") || "");
   }, []);
   const refresh = useCallback(async () => {
@@ -168,9 +181,9 @@ export default function CompetitivePage() {
   if (!sessionId) return <main className="competitive-page"><div className="competitive-shell"><p>Missing session link.</p><a href="/">Return home</a></div></main>;
   if (!state) return <main className="competitive-page"><div className="competitive-shell"><h1>Competitive</h1><p>{error || "Loading the courts…"}</p></div></main>;
   return <main className="competitive-page"><div className="competitive-shell">
-    <header className="competitive-header"><a className="competitive-brand" href="/"><img src="/atherton-footer-crest.png" alt="" /><span><small>ATHERTON PICKLEBALL CLUB</small><strong>{state.title}</strong></span></a><span className="competitive-kicker">COMPETITIVE · KING OF THE COURT</span></header>
+    <header className="competitive-header"><a className="competitive-brand" href="/"><img src="/atherton-footer-crest.png" alt="" /><span><small>ATHERTON PICKLEBALL CLUB</small><strong>{state.title}</strong></span></a><span className="competitive-kicker">{playerView ? "LIVE PLAYER VIEW · READ ONLY" : "COMPETITIVE · KING OF THE COURT"}</span></header>
     <section className="competitive-intro"><div><span className="eyebrow">TWO COURTS. ONE LADDER.</span><h1>King of the Court</h1><p>{state.oneTrueKing === true ? "Qualify, crown one King, then defend the title with a new partner every round." : "Championship winners defend. Challenge winners advance. Both courts move together."}</p></div>
-      {isOrganizer && <div className="competitive-intro-actions"><button className="competitive-button" onClick={() => void openCheckin()} disabled={busy}><UserPlus size={16}/>Check in players</button><button className="competitive-button secondary" onClick={() => { setError(""); setFirstLink(""); setSecondLink(""); setModal("link"); }} disabled={busy}><Users size={16}/>Link players</button></div>}
+      {isOrganizer && <div className="competitive-intro-actions"><button className="competitive-button secondary" onClick={() => { setShareNotice(""); setModal("share"); }}><QrCode size={16}/>Share player view</button><button className="competitive-button" onClick={() => void openCheckin()} disabled={busy}><UserPlus size={16}/>Check in players</button>{state.oneTrueKing !== true && <button className="competitive-button secondary" onClick={() => { setError(""); setFirstLink(""); setSecondLink(""); setModal("link"); }} disabled={busy}><Users size={16}/>Link players</button>}</div>}
     </section>
     {isOrganizer && state.phase === "waiting" && <section className="competitive-mode-setting">
       <label><input type="checkbox" checked={state.oneTrueKing === true} disabled={busy} onChange={(event) => void mutate({ type: "setOneTrueKing", enabled: event.target.checked })}/><span><strong>One True King</strong><small>Individual crown and victory count. Turn off to use the original team-based format.</small></span></label>
@@ -214,7 +227,15 @@ export default function CompetitivePage() {
   {modal && <div className="competitive-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setModal(null); }}>
     <section className="competitive-modal" role="dialog" aria-modal="true" aria-labelledby="competitive-modal-title">
       <button className="competitive-modal-close" type="button" aria-label="Close dialog" disabled={busy} onClick={() => setModal(null)}><X size={20}/></button>
-      {modal === "winner" ? <>
+      {modal === "share" ? <>
+        <span className="competitive-modal-eyebrow">LIVE PLAYER VIEW</span><h2 id="competitive-modal-title">Share the session.</h2>
+        <p>Players can scan this QR code or open the link to follow the courts, waiting queue, King, and match history. The view refreshes automatically and has no organizer controls.</p>
+        <div className="competitive-share-qr"><QR url={playerUrl} size={260}/></div>
+        <label className="competitive-share-link">Player link<input readOnly value={playerUrl} onFocus={(event) => event.currentTarget.select()}/></label>
+        <button className="competitive-button competitive-share-copy" type="button" onClick={() => void copyPlayerLink()}><Copy size={16}/>Copy player link</button>
+        {shareNotice && <p className="competitive-share-notice" role="status">{shareNotice}</p>}
+        <a className="competitive-share-open" href={playerUrl} target="_blank" rel="noreferrer">Open player view <ExternalLink size={15}/></a>
+      </> : modal === "winner" ? <>
         <span className="competitive-modal-eyebrow">MATCH RESULT</span><h2 id="competitive-modal-title">Record winner</h2>
         <p>Select the winning team and confirm the final score. The winner defaults to 11 points; adjust either score if the game ended differently.</p>
         <form className="competitive-form competitive-modal-form" onSubmit={(event) => void recordWinner(event)}>
@@ -247,6 +268,8 @@ export default function CompetitivePage() {
           <div className="competitive-modal-count">{selectedMembers.length + names.split(/[\n,;]+/).filter((name) => name.trim()).length} players to add</div>
           <button className="competitive-button" type="submit" disabled={busy || (!names.trim() && !selectedMembers.length)}>{busy ? "Checking in…" : "Check in players"}</button>
         </form>
+      </> : state.oneTrueKing === true ? <>
+        <span className="competitive-modal-eyebrow">PARTNERSHIPS DISABLED</span><h2 id="competitive-modal-title">Individual competition</h2><p>Player links are disabled while One True King mode is active.</p>
       </> : <>
         <span className="competitive-modal-eyebrow">PARTNERSHIPS</span><h2 id="competitive-modal-title">Link players</h2><p>Linked players enter and leave the queue together. Links remain until you unlink the pair.</p>
         {linkedPlayers.length > 0 && <div className="competitive-linked-list"><h3>Current partnerships</h3>{linkedPlayers.map((player) => <div className="competitive-linked-row" key={player.id}>

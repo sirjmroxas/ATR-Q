@@ -270,6 +270,7 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
       break;
     }
     case "linkPlayers": {
+      if (state.oneTrueKing === true) throw new Error("Player links are disabled in One True King mode.");
       const first = requirePlayer(action.firstId), second = requirePlayer(action.secondId);
       if (first.id === second.id) throw new Error("Choose two different players.");
       if (first.status !== "waiting" || second.status !== "waiting" || !state.queue.includes(first.id) || !state.queue.includes(second.id))
@@ -289,6 +290,7 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
     case "setOneTrueKing": {
       if (state.phase !== "waiting") throw new Error("One True King can only be changed before the session starts.");
       state.oneTrueKing = action.enabled;
+      if (action.enabled) for (const player of state.players) delete player.linkedPartnerId;
       break;
     }
     case "start": {

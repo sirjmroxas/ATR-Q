@@ -223,3 +223,15 @@
 .competitive-king-card-record strong{color:#f0d78d;font-size:27px;line-height:1;font-variant-numeric:tabular-nums}
 .competitive-king-card-record span{color:#c2d4e8;font-size:8px;font-weight:800;letter-spacing:1.2px}
 @media(max-width:520px){.competitive-king-card{gap:10px;padding:15px}.competitive-king-card-crown{width:28px;height:28px;flex-basis:28px}.competitive-king-card-avatar{width:46px;height:46px;flex-basis:46px}.competitive-king-card-avatar .competitive-avatar{width:46px;height:46px}.competitive-king-card-info strong{font-size:16px}.competitive-king-card-record{padding-left:11px}.competitive-king-card-record strong{font-size:23px}}
+
+
+/* Public Competitive player-view sharing */
+.competitive-share-qr{display:grid;place-items:center;margin:16px auto;padding:12px;width:max-content;max-width:100%;background:#fff;border:1px solid var(--line);border-radius:8px}
+.competitive-share-qr svg{display:block;max-width:100%;height:auto}
+.competitive-share-link{display:grid;gap:6px;color:#52677f;font-size:11px;font-weight:700}
+.competitive-share-link input{width:100%;min-height:40px;padding:9px 11px;border:1px solid #d9e2ed;border-radius:6px;background:#f8fafc;color:var(--ink);font:inherit;font-size:12px}
+.competitive-share-copy{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px}
+.competitive-share-open{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:13px;color:var(--primary);font-size:12px;font-weight:650;text-decoration:none}
+.competitive-share-open:hover{text-decoration:underline}
+
+.competitive-share-notice{margin:8px 0 0;color:#526442;font-size:11px;text-align:center}
