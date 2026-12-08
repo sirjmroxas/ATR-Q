@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const [sessionRows, memberRows, mappingRows] = await Promise.all([
    env.DB.prepare('SELECT id,payload,created_at FROM sessions WHERE deleted_at IS NULL AND (id IN (SELECT session_id FROM player_identity_mappings) OR id IN (SELECT id FROM sessions WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200)) ORDER BY created_at DESC').all<SessionRow>(),
    env.DB.prepare('SELECT id,name,display_name FROM members ORDER BY name COLLATE NOCASE').all<{id:string;name:string;display_name:string|null}>(),
-   env.DB.prepare('SELECT id,session_id,guest_player_id,member_id,created_at,created_by,undone_at,undone_by FROM player_identity_mappings ORDER BY created_at DESC').all<MappingRow>(),
+   env.DB.prepare('SELECT id,session_id,guest_player_id,member_id,created_at,created_by,undone_at,undone_by FROM player_identity_mappings WHERE session_id IN (SELECT id FROM sessions WHERE deleted_at IS NULL) ORDER BY created_at DESC').all<MappingRow>(),
   ]);
   const parsed = new Map<string, Session>();
   const activeKeys = new Set(mappingRows.results.filter(row => row.undone_at === null).map(row => row.session_id + ':' + row.guest_player_id));
