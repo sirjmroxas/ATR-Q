@@ -5,7 +5,7 @@ import "./competitive.css";
 import type { CompetitiveAction, CompetitiveState, CompetitiveMatch } from "../../lib/competitive/types";
 type MemberOption = { id: string; name: string; displayName: string; photo: string | null };
 type ApiData = { state?: CompetitiveState; members?: MemberOption[]; error?: string };
-type ModalType = "checkin" | "link" | null;
+type ModalType = "checkin" | "link" | "winner" | null;
 const initials = (name: string) => name.split(/\s+/).map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 export default function CompetitivePage() {
   const [sessionId, setSessionId] = useState("");
@@ -17,7 +17,10 @@ export default function CompetitivePage() {
   const [names, setNames] = useState("");
   const [firstLink, setFirstLink] = useState("");
   const [secondLink, setSecondLink] = useState("");
-  const [scores, setScores] = useState<Record<string, [string, string]>>({});
+  const [recordMatchId, setRecordMatchId] = useState("");
+  const [winnerTeam, setWinnerTeam] = useState<0 | 1>(0);
+  const [winnerScore, setWinnerScore] = useState("11");
+  const [loserScore, setLoserScore] = useState("0");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(0);
@@ -108,8 +111,28 @@ export default function CompetitivePage() {
       {player?.photo ? <img src={player.photo} alt="" /> : initials(name)}
     </span>;
   }
+  function openWinnerModal(match: CompetitiveMatch) {
+    setRecordMatchId(match.id);
+    setWinnerTeam(0);
+    setWinnerScore("11");
+    setLoserScore("0");
+    setError("");
+    setModal("winner");
+  }
+  async function recordWinner(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const winning = Number(winnerScore);
+    const losing = Number(loserScore);
+    if (!Number.isInteger(winning) || !Number.isInteger(losing) || winning < 0 || losing < 0 || winning > 99 || losing > 99 || winning === losing) {
+      setError("Enter two different whole-number scores between 0 and 99.");
+      return;
+    }
+    const scoreA = winnerTeam === 0 ? winning : losing;
+    const scoreB = winnerTeam === 1 ? winning : losing;
+    const ok = await mutate({ type: "finishMatch", matchId: recordMatchId, scoreA, scoreB });
+    if (ok) setModal(null);
+  }
   function matchCard(match: CompetitiveMatch, index: number) {
-    const [scoreA, scoreB] = scores[match.id] || ["", ""];
     const isChampionship = match.court === "championship";
     const isCompleted = match.status === "completed";
     return <article className="competitive-court" key={match.id}>
@@ -130,11 +153,7 @@ export default function CompetitivePage() {
       </div>
       {isCompleted ? <div className="competitive-court-note"><strong>Final score</strong><span>{match.scoreA} – {match.scoreB}</span></div> : <>
         <div className="competitive-court-note">{isChampionship ? "Defending pair vs challengers" : "Next four from the queue"}</div>
-        {isOrganizer && <div className="competitive-form competitive-score-form">
-          <label>Team A score<input type="number" min="0" max="99" value={scoreA} onChange={(event) => setScores((current) => ({ ...current, [match.id]: [event.target.value, current[match.id]?.[1] || ""] }))} /></label>
-          <label>Team B score<input type="number" min="0" max="99" value={scoreB} onChange={(event) => setScores((current) => ({ ...current, [match.id]: [current[match.id]?.[0] || "", event.target.value] }))} /></label>
-          <button className="competitive-button" style={{ gridColumn: "1 / -1" }} disabled={busy || scoreA === "" || scoreB === ""} onClick={() => void mutate({ type: "finishMatch", matchId: match.id, scoreA: Number(scoreA), scoreB: Number(scoreB) }, "Score saved.")}>Record score</button>
-        </div>}
+        {isOrganizer && <button className="competitive-button competitive-record-winner" disabled={busy} onClick={() => openWinnerModal(match)}>Record winner</button>}
       </>}
     </article>;
   }
@@ -178,7 +197,25 @@ export default function CompetitivePage() {
   {modal && <div className="competitive-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setModal(null); }}>
     <section className="competitive-modal" role="dialog" aria-modal="true" aria-labelledby="competitive-modal-title">
       <button className="competitive-modal-close" type="button" aria-label="Close dialog" disabled={busy} onClick={() => setModal(null)}><X size={20}/></button>
-      {modal === "checkin" ? <>
+      {modal === "winner" ? <>
+        <span className="competitive-modal-eyebrow">MATCH RESULT</span><h2 id="competitive-modal-title">Record winner</h2>
+        <p>Select the winning team and confirm the final score. The winner defaults to 11 points; adjust either score if the game ended differently.</p>
+        <form className="competitive-form competitive-modal-form" onSubmit={(event) => void recordWinner(event)}>
+          <fieldset className="competitive-winner-picker">
+            <legend>Which team won?</legend>
+            {[0, 1].map((teamIndex) => <label className={"competitive-winner-option " + (winnerTeam === teamIndex ? "selected" : "")} key={teamIndex}>
+              <input type="radio" name="winning-team" checked={winnerTeam === teamIndex} onChange={() => setWinnerTeam(teamIndex as 0 | 1)}/>
+              <span><strong>Team {teamIndex === 0 ? "A" : "B"}</strong><small>{currentMatches.find((match) => match.id === recordMatchId)?.teams[teamIndex]?.map((id) => playerById.get(id)?.name || "Player").join(" & ")}</small></span>
+            </label>)}
+          </fieldset>
+          <div className="competitive-result-score">
+            <label>Winner score<input type="number" min="0" max="99" step="1" value={winnerScore} onChange={(event) => setWinnerScore(event.target.value)} required/></label>
+            <span>–</span>
+            <label>Other team<input type="number" min="0" max="99" step="1" value={loserScore} onChange={(event) => setLoserScore(event.target.value)} required/></label>
+          </div>
+          <button className="competitive-button" type="submit" disabled={busy || winnerScore === "" || loserScore === ""}>{busy ? "Recording…" : "Confirm result"}</button>
+        </form>
+      </> : modal === "checkin" ? <>
         <span className="competitive-modal-eyebrow">PLAYER ROSTER</span><h2 id="competitive-modal-title">Check in players</h2><p>Select club members or add drop-in players. Everyone checked in joins the Competitive waiting queue.</p>
         <form className="competitive-form competitive-modal-form" onSubmit={(event) => void addPlayers(event)}>
           {members.length > 0 && <fieldset className="competitive-member-picker"><legend>Club members</legend>
