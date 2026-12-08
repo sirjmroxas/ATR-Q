@@ -78,10 +78,11 @@ titleMatch = state.matches.find((match) => match.id === state.currentRound.champ
 assert.ok(titleMatch.teams[0].includes(state.kingId));
 assert.ok(titleMatch.teams[1].includes(state.kingPreviousPartnerId));
 const newKing = state.kingPreviousPartnerId;
+const crownChangeMatch = state.matches.find((match) => match.id === state.currentRound.championshipMatchId);
 state = finishRound(state, 1, 1, now + 15);
 assert.equal(state.kingId, newKing, "the former partner takes the crown after winning");
 assert.equal(state.kingVictories, 1, "a newly crowned King starts with their coronation victory");
-assert.equal(state.kingPreviousPartnerId, titleMatch.teams[1].find((id) => id !== newKing));
+assert.equal(state.kingPreviousPartnerId, crownChangeMatch.teams[1].find((id) => id !== newKing));
 
 // Linked players still enter the queue together, but One True King rotates partners on court.
 let linked = createCompetitiveState("linked", "Linked test", now);
