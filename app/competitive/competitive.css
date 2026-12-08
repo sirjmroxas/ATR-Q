@@ -82,6 +82,13 @@
 .competitive-team-label{margin-bottom:1px;color:#a4bddb;font-size:9px;letter-spacing:1.5px}
 .competitive-court-player{display:flex;align-items:center;gap:8px;min-height:31px;max-width:100%;min-width:0}
 .competitive-court-player strong{max-width:120px;color:#fff;font-size:12px;line-height:1.4;font-weight:500;overflow-wrap:anywhere}
+/* Crown and name emphasis for the current Championship Court defending pair. */
+.competitive-king-avatar{position:relative;display:inline-flex;flex:0 0 30px;width:30px;height:30px;align-items:center;justify-content:center;overflow:visible}
+.competitive-king-avatar>.competitive-avatar{border:2px solid #d6b45c;box-shadow:0 0 0 2px #d6b45c35}
+.competitive-king-crown{position:absolute;z-index:2;top:-10px;left:50%;transform:translateX(-50%);color:#e3c36d;fill:#e3c36d;stroke:#8d6c28;stroke-width:1.5;filter:drop-shadow(0 1px 1px #071a3066)}
+.competitive-court-player.king strong{max-width:150px;font-size:16px;font-weight:750;line-height:1.2}
+@media(max-width:620px){.competitive-court-player.king strong{max-width:180px;font-size:16px}}
+
 .competitive-avatar{width:30px;height:30px;display:grid;place-items:center;flex-shrink:0;overflow:hidden;border:1px solid #8cacd12d;border-radius:50%;background:#3d6292;color:#f1f5fc;font-size:9px;font-weight:600}
 .competitive-court-team:nth-of-type(3) .competitive-avatar{background:var(--accent);color:#153a62;border-color:var(--accent)}
 .competitive-avatar img{width:100%;height:100%;object-fit:cover}
