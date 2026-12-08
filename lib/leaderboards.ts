@@ -19,8 +19,10 @@ export type LeaderboardArchive = {
 
 export type LeaderboardSessionSource = {
   id: string;
+  title?: string;
   createdAt: number;
   endedAt?: number;
+  players?: Session['players'];
   history: Game[];
   globalArchives?: LeaderboardArchive[];
 };
@@ -167,7 +169,7 @@ export function globalLeaderboards(
     const earlyArrivals = new Set<string>();
     const roster = session.players ?? [];
     const firstEightPlayerIds = new Set([...roster]
-      .sort((a, b) => (a.joinedAt ?? Number.MAX_SAFE_INTEGER) - (b.joinedAt ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id))
+      .sort((a, b) => (a.joinedAt ?? Number.MAX_SAFE_INTEGER) - (b.joinedAt ?? Number.MAX_SAFE_INTEGER))
       .slice(0, 8)
       .map(player => player.id));
 
