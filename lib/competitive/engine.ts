@@ -180,7 +180,7 @@ function startNextRound(state: CompetitiveState, now: number) {
   if (state.oneTrueKing === true) startNextOneTrueKingRound(state, now);
   else startNextLegacyRound(state, now);
 }
-function resolveLegacyRound(state: CompetitiveState, championship: CompetitiveMatch, challenge: CompetitiveMatch, now: number) {
+function resolveLegacyRound(state: CompetitiveState, championship: CompetitiveMatch, now: number) {
   const champWinner = championship.teams[championship.winner!] as [string, string];
   const challengeWinner = state.pendingChallengeWinners;
   if (!challengeWinner) throw new Error("The next challengers are missing.");
@@ -193,7 +193,7 @@ function resolveLegacyRound(state: CompetitiveState, championship: CompetitiveMa
   state.phase = "awaiting_players";
   startNextLegacyRound(state, now);
 }
-function resolveOneTrueKingRound(state: CompetitiveState, championship: CompetitiveMatch, challenge: CompetitiveMatch, now: number) {
+function resolveOneTrueKingRound(state: CompetitiveState, championship: CompetitiveMatch, now: number) {
   const champWinner = championship.teams[championship.winner!] as [string, string];
   const champLoser = championship.teams[1 - championship.winner!] as [string, string];
   const challengeWinner = state.pendingChallengeWinners;
@@ -249,8 +249,8 @@ function resolveRound(state: CompetitiveState, now: number) {
   const challenge = matchFor(state, state.currentRound.challengeMatchId);
   if (!championship || !challenge || championship.status !== "completed" || challenge.status !== "completed" ||
       championship.winner === undefined || challenge.winner === undefined) return;
-  if (state.oneTrueKing === true) resolveOneTrueKingRound(state, championship, challenge, now);
-  else resolveLegacyRound(state, championship, challenge, now);
+  if (state.oneTrueKing === true) resolveOneTrueKingRound(state, championship, now);
+  else resolveLegacyRound(state, championship, now);
 }
 
 export function applyCompetitiveAction(input: CompetitiveState, action: CompetitiveAction, now = Date.now()): CompetitiveState {
@@ -331,7 +331,8 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
 
           // Start one fresh Challenge Court game from the queue. Its result cannot
           // replace the challengers already waiting for Championship Court.
-          const nextGroup = takeFour(state.queue, state.players);
+          const championship = matchFor(state, state.currentRound.championshipMatchId);
+          const nextGroup = championship?.status === "playing" ? takeFour(state.queue, state.players) : null;
           if (nextGroup) {
             state.queue = nextGroup.queue;
             const nextChallenge = createMatch(state, "challenge", state.oneTrueKing === true
