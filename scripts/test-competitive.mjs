@@ -34,6 +34,35 @@ assert.equal(legacy.roundNumber, 3);
 assert.ok(legacy.defendingPair);
 assert.ok(legacy.challengerPair);
 
+// Challenge Court can finish first: its winners wait visibly while its losers rejoin
+// the queue; Championship progression remains blocked until the title match ends.
+let staggered = createCompetitiveState("staggered", "Staggered court test", now);
+staggered = applyCompetitiveAction(staggered, { type: "addPlayers", names: Array.from({ length: 12 }, (_, i) => "Staggered " + (i + 1)) }, now + 1);
+staggered = applyCompetitiveAction(staggered, { type: "start" }, now + 2);
+const staggeredRound = staggered.currentRound;
+const staggeredChallenge = staggered.matches.find((match) => match.id === staggeredRound.challengeMatchId);
+const staggeredChampionship = staggered.matches.find((match) => match.id === staggeredRound.championshipMatchId);
+const readyChallengers = staggeredChallenge.teams[1];
+const releasedPlayers = staggeredChallenge.teams[0];
+staggered = applyCompetitiveAction(staggered, {
+  type: "finishMatch", matchId: staggeredChallenge.id, scoreA: 8, scoreB: 11,
+}, now + 3);
+assert.equal(staggered.roundNumber, 1, "Challenge Court finishing alone does not advance the round");
+assert.equal(staggered.currentRound.championshipMatchId, staggeredChampionship.id, "Championship Court remains active");
+assert.equal(staggered.matches.find((match) => match.id === staggeredChallenge.id).status, "completed");
+assert.ok(readyChallengers.every((id) => staggered.players.find((player) => player.id === id).status === "held"),
+  "Challenge Court winners are held as the next challengers");
+assert.ok(releasedPlayers.every((id) => staggered.queue.includes(id)),
+  "Challenge Court losers return to the queue immediately");
+assert.ok(staggeredChampionship.teams.flat().every((id) => staggered.players.find((player) => player.id === id).status === "playing"),
+  "Championship Court players remain on court");
+staggered = applyCompetitiveAction(staggered, {
+  type: "finishMatch", matchId: staggeredChampionship.id, scoreA: 11, scoreB: 8,
+}, now + 4);
+assert.equal(staggered.roundNumber, 2, "the next round starts after both results are in");
+assert.ok(readyChallengers.every((id) => staggered.matches.find((m) => m.id === staggered.currentRound.championshipMatchId).teams.flat().includes(id)),
+  "the waiting Challenge Court winners are promoted when Championship Court finishes");
+
 // One True King: winners from both courts advance; both losing teams return to queue.
 let state = createCompetitiveState("one-true-king", "One True King test", now);
 state = applyCompetitiveAction(state, { type: "addPlayers", names: Array.from({ length: 24 }, (_, i) => "Player " + (i + 1)) }, now + 1);
