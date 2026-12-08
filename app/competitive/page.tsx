@@ -186,7 +186,7 @@ export default function CompetitivePage() {
       </div>{state.phase === "awaiting_players" && <p className="competitive-muted" style={{ marginTop: 12 }}>Four eligible players are needed to start the next round.</p>}
       <div className="competitive-muted" style={{ marginTop: 14 }}>{state.players.length} checked in · {state.players.filter((player) => player.status === "playing").length} on court</div></section>
     </div>
-    <section className="competitive-card competitive-history-card" style={{ marginTop: 18 }}><details className="competitive-history-disclosure"><summary><h2>Match history</h2><span className="competitive-history-toggle">Show history</span></summary><div className="competitive-history">
+    <section className="competitive-card competitive-history-card" style={{ marginTop: 18 }}><details className="competitive-history-disclosure"><summary><h2>Match history</h2><span className="competitive-history-toggle"><span className="competitive-history-show">Show history</span><span className="competitive-history-hide">Hide history</span></span></summary><div className="competitive-history">
       {[...state.matches].reverse().map((match) => <div className="competitive-history-row" key={match.id}>
         <span>R{match.round} · {match.court === "championship" ? "Championship" : "Challenge"} · {match.teams.map((team) => team.map((id) => playerById.get(id)?.name || "Player").join(" & ")).join(" vs ")}</span>
         <strong>{match.status === "completed" ? match.scoreA + "–" + match.scoreB : "In progress"}</strong>
