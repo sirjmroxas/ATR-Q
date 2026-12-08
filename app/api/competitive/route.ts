@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     if (!env.DB) return json({ error: "Live sessions are temporarily unavailable." }, 503);
     const sessionId = new URL(request.url).searchParams.get("id") || "";
     if (!/^[a-f0-9-]{36}$/.test(sessionId)) return json({ error: "Session not found." }, 404);
-    const session = await env.DB.prepare("SELECT id,payload FROM sessions WHERE id=?").bind(sessionId).first<SessionRow>();
+    const session = await env.DB.prepare("SELECT id,payload FROM sessions WHERE id=? AND deleted_at IS NULL").bind(sessionId).first<SessionRow>();
     if (!session) return json({ error: "Session not found." }, 404);
     const metadata = JSON.parse(session.payload) as { sessionType?: string };
     if (metadata.sessionType !== "competitive") return json({ error: "This is not a Competitive session." }, 400);
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     if (raw.length > 450000) return json({ error: "Request is too large." }, 413);
     const body = JSON.parse(raw) as { type?: string; sessionId?: string; revision?: number; action?: CompetitiveAction };
     const sessionId = String(body.sessionId || "");
-    const session = await env.DB.prepare("SELECT id,payload FROM sessions WHERE id=?").bind(sessionId).first<SessionRow>();
+    const session = await env.DB.prepare("SELECT id,payload FROM sessions WHERE id=? AND deleted_at IS NULL").bind(sessionId).first<SessionRow>();
     if (!session) return json({ error: "Session not found." }, 404);
     const metadata = JSON.parse(session.payload) as { sessionType?: string };
     if (metadata.sessionType !== "competitive") return json({ error: "This is not a Competitive session." }, 400);
