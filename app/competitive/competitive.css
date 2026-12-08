@@ -241,3 +241,12 @@
 .competitive-court-badge.ready{border:1px solid #d6e5ad66;background:#d6e5ad1a;color:#e0efbd}
 .competitive-court-team.ready-to-challenge{background:#d6e5ad0d}
 .competitive-team-label.ready{color:#d6e7a5;font-weight:800;letter-spacing:1.1px}
+
+
+/* Pending challengers are shown directly beneath the Championship Court. */
+.competitive-pending-challengers{display:grid;gap:9px;margin:0 22px 15px;padding:12px 13px;border:1px solid #d6e5ad55;border-radius:6px;background:#d6e5ad0d}
+.competitive-pending-challengers>strong{color:#d6e7a5;font-size:10px;letter-spacing:1px;text-transform:uppercase}
+.competitive-pending-challengers>div{display:flex;flex-wrap:wrap;gap:14px}
+.competitive-pending-challengers>div>span{display:flex;align-items:center;gap:7px;min-width:0}
+.competitive-pending-challengers b{color:#fff;font-size:11px;font-weight:550}
+@media(max-width:620px){.competitive-pending-challengers{margin-right:16px;margin-left:16px}}
