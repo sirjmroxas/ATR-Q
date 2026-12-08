@@ -137,7 +137,7 @@ export default function CompetitivePage() {
     const isCompleted = match.status === "completed";
     return <article className={"competitive-court " + (isChampionship ? "championship" : "challenge")} key={match.id}>
       <div className="competitive-court-top">
-        <div className="competitive-court-heading"><span className="competitive-court-number">{String(index + 1).padStart(2, "0")}</span><div className="competitive-court-title"><h3>{isChampionship && <Crown size={16} aria-hidden="true"/>}{isChampionship ? "Championship Court" : "Challenge Court"}</h3><span className={"competitive-court-role " + (isChampionship ? "title" : "next")}>{isChampionship ? "TITLE COURT" : "NEXT CHALLENGERS"}</span></div></div>
+        <div className="competitive-court-heading"><span className="competitive-court-number">{String(index + 1).padStart(2, "0")}</span><div className="competitive-court-title"><h3>{isChampionship && <Crown size={16} aria-hidden="true"/>}{isChampionship ? "Championship Court" : "Challenge Court"}</h3>{!isChampionship && <span className="competitive-court-role next">NEXT CHALLENGERS</span>}</div></div>
         <span className={"competitive-court-badge " + (isCompleted ? "completed" : "live")}>{isCompleted ? "Completed" : "In play"}</span>
       </div>
       <div className="competitive-court-visual">
