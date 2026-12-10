@@ -5,7 +5,24 @@ export type Player = {id:string;memberId?:string;realName?:string;name:string;sk
 type DoublesTeams = [string[], string[]];
 export type Match = {recordedPairs?:string[];teams:[string[],string[]];startedAt:number;pausedAt:number|null;pausedMs:number;id:string};
 export type Court = {id:string;name:string;match:Match|null};
-export type Plan = {teams:[string[],string[]];penalty:number;courtId?:string;manual?:boolean;resultFallback?:boolean;entryQueueVersion?:1};
+export type MatchupExplanation = {
+  capturedAt: number;
+  firstMeetings: number;
+  partnerRepeats: { playerIds: [string, string]; games: number }[];
+  opponentRepeats: { playerIds: [string, string]; games: number }[];
+  players: {
+    id: string;
+    queuePosition: number;
+    waitMinutes: number;
+    missedRotations: number;
+    priorityPlayerId: string;
+    priorityWaitMinutes: number;
+    priorityMissedRotations: number;
+    linkedPartnerId?: string;
+    earlyReturn: boolean;
+  }[];
+};
+export type Plan = {teams:[string[],string[]];penalty:number;courtId?:string;manual?:boolean;resultFallback?:boolean;entryQueueVersion?:1;explanation?:MatchupExplanation};
 export type RequestedMatch = {teams:DoublesTeams;gamesRemaining:number;createdAt:number};
 export type Session = {id:string;title:string;club:string;slogan?:string;globalArchives?:(StandingsSnapshot & {sessionKey?:string;completedAt?:number})[];globalStandingsRoot?:string;globalStandingsCutoffs?:StandingsCutoffs;queueMode?:QueueMode;clubs?:{A:string;B:string};showStandings?:boolean;selfCheckin?:boolean;hardCap?:boolean;capacityLimit?:boolean;nextOverrides?:Record<string,DoublesTeams>;sharedNext?:Plan[];requestedMatch?:RequestedMatch;gameStarts?:number;primary:string;accent:string;logo:string;createdAt:number;endedAt?:number;players:Player[];courts:Court[];partners:Record<string,number>;opponents:Record<string,number>;history:{id:string;court:string;courtId?:string;teams:string[][];names:string[][];memberIds?:string[][];endedAt:number;duration:number;score:string;reason:string;winner?:0|1}[];round:number;rotationProgress:number;rotationSelections:string[];seed:number;standardRules:boolean;revision:number;updatedAt:number};
 export const CAP_MINUTES = 13;
@@ -221,11 +238,45 @@ function planAutomatic(s:Session,count:number,now:number,courtIds:string[]):Plan
       }
     }
   }
-  return (bestPair.length?bestPair:single?[single]:[]).map(({teams,penalty,courtId})=>({
-    teams,penalty,courtId,
-    ...(mode === 'atr' ? {entryQueueVersion: 1 as const} : {}),
-    ...(resultMode?{resultFallback:teams.flat().some(id=>latest.get(id)==='win')&&teams.flat().some(id=>latest.get(id)==='loss')}:{}),
-  }));
+  const selected = bestPair.length ? bestPair : single ? [single] : [];
+  return selected.map(({teams,penalty,courtId}) => {
+    const ids = teams.flat();
+    const targetIndex = Math.max(0, targets.indexOf(courtId!));
+    const partnerRepeats = teams.flatMap(([first, second]) => {
+      const games = s.partners[pairKey(first, second)] ?? 0;
+      return games ? [{ playerIds: [first, second] as [string, string], games }] : [];
+    });
+    const opponentRepeats = teams[0].flatMap(first => teams[1].flatMap(second => {
+      const games = s.opponents[pairKey(first, second)] ?? 0;
+      return games ? [{ playerIds: [first, second] as [string, string], games }] : [];
+    }));
+    const explanation: MatchupExplanation = {
+      capturedAt: now,
+      firstMeetings: countFirstMeetings(s, ids),
+      partnerRepeats,
+      opponentRepeats,
+      players: ids.map(id => {
+        const player = byId.get(id)!;
+        const priority = priorityOf(player);
+        return {
+          id,
+          queuePosition: allWaiting.findIndex(item => item.id === id) + 1,
+          waitMinutes: Math.floor(Math.max(0, now - player.waitSince) / 60000),
+          missedRotations: player.missed,
+          priorityPlayerId: priority.id,
+          priorityWaitMinutes: Math.floor(Math.max(0, now - priority.waitSince) / 60000),
+          priorityMissedRotations: priority.missed,
+          ...(player.partnerId && ids.includes(player.partnerId) ? { linkedPartnerId: player.partnerId } : {}),
+          earlyReturn: sitOut && (player.eligibleAfterStart ?? 0) > gameStarts + targetIndex,
+        };
+      }),
+    };
+    return {
+      teams, penalty, courtId, explanation,
+      ...(mode === 'atr' ? {entryQueueVersion: 1 as const} : {}),
+      ...(resultMode?{resultFallback:ids.some(id=>latest.get(id)==='win')&&ids.some(id=>latest.get(id)==='loss')}:{}),
+    };
+  });
 }
 
 function candidatePool(players: Player[], limit: number) {
