@@ -49,8 +49,8 @@ const view = (member: M) => ({
 });
 
 function normalizeName(value: string) {
-  return value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\\s+/g, ' ');
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
 
 function editDistance(a: string, b: string) {
@@ -138,7 +138,7 @@ export async function POST(req: Request) {
       const display = String(body.displayName || '').trim();
       const photo = String(body.photo || '');
       if (!name || name.length > 80 || display.length > 40 || photo.length > 400000 ||
-          (photo && !/^data:image\\/(png|jpeg|webp);base64,/.test(photo))) {
+          (photo && !/^data:image\/(png|jpeg|webp);base64,/.test(photo))) {
         return json({ error: 'Check the name, display name, and photo.' }, 400);
       }
 
@@ -159,7 +159,7 @@ export async function POST(req: Request) {
       if (!await allowAttempt(attemptKey, 8)) {
         return json({ error: 'Too many PIN attempts. Try again in 15 minutes.' }, 429);
       }
-      if (!/^\\d{6}$/.test(pin)) return json({ error: 'Enter your six-digit PIN.' }, 400);
+      if (!/^\d{6}$/.test(pin)) return json({ error: 'Enter your six-digit PIN.' }, 400);
 
       const member = await db.prepare('SELECT * FROM members WHERE id=? AND pin=?').bind(id, pin).first<M>();
       if (!member) return json({ error: 'Member link or PIN is incorrect.' }, 401);
@@ -169,7 +169,7 @@ export async function POST(req: Request) {
         const display = String(body.displayName || '').trim();
         const photo = String(body.photo || '');
         if (display.length > 40 || photo.length > 400000 ||
-            (photo && !/^data:image\\/(png|jpeg|webp);base64,/.test(photo))) {
+            (photo && !/^data:image\/(png|jpeg|webp);base64,/.test(photo))) {
           return json({ error: 'Check the display name and photo.' }, 400);
         }
         await db.prepare('UPDATE members SET display_name=?,photo=? WHERE id=?')
