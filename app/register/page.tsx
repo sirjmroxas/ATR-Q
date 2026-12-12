@@ -15,6 +15,8 @@ export default function Register() {
   const [checkingName, setCheckingName] = useState(false);
 
   useEffect(() => {
+    setSimilarNames([]);
+    setCheckingName(false);
     const candidate = name.trim();
     if (candidate.length < 3) {
       setSimilarNames([]);
