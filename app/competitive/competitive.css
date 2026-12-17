@@ -266,3 +266,25 @@
 .competitive-court-timer strong{color:#fff;font-size:13px;font-weight:700;line-height:1.2}
 .competitive-queue-status{font-variant-numeric:tabular-nums}
 @media(max-width:420px){.competitive-court-status{gap:5px}.competitive-court-timer{min-width:54px;padding:5px 6px}.competitive-court-timer strong{font-size:12px}}
+
+
+/* Player-facing explanation of the active King of the Court format. */
+.competitive-format-guide{margin:0 0 18px;padding:19px 21px;border:1px solid #cbd8e7;border-left:4px solid #8daaca;border-radius:9px;background:#fff;box-shadow:0 3px 12px #0b2e6309}
+.competitive-format-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.competitive-format-eyebrow{display:block;margin-bottom:4px;color:#71869f;font-size:9px;font-weight:800;letter-spacing:1.4px}
+.competitive-format-heading h2{margin:0;color:var(--primary);font-family:'Libre Caslon Display',Georgia,serif;font-size:27px;font-weight:400;line-height:1.1}
+.competitive-format-mode{flex-shrink:0;padding:6px 9px;border-radius:4px;background:#edf2f7;color:#405872;font-size:9px;font-weight:800;letter-spacing:1px}
+.competitive-format-lead{max-width:1000px;margin:10px 0 14px;color:#52677f;font-size:12px;line-height:1.65}
+.competitive-format-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.competitive-format-step{min-width:0;padding:11px 12px;border:1px solid #e7edf3;border-radius:6px;background:#f8fafc}
+.competitive-format-step>b{display:block;margin-bottom:5px;color:#365777;font-size:9px;font-weight:850;letter-spacing:.7px}
+.competitive-format-step p{margin:0;color:#52677f;font-size:11px;line-height:1.55}
+.competitive-format-footer{margin-top:12px;padding:10px 12px;border-radius:5px;background:#eef3f8;color:#405872;font-size:11px;line-height:1.55}
+.competitive-format-footer strong{color:var(--primary)}
+@media(max-width:620px){
+  .competitive-format-guide{padding:15px 13px}
+  .competitive-format-heading h2{font-size:24px}
+  .competitive-format-mode{font-size:8px;padding:5px 7px}
+  .competitive-format-grid{grid-template-columns:1fr;gap:7px}
+  .competitive-format-step{padding:10px 11px}
+}
