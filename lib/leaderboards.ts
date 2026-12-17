@@ -150,6 +150,16 @@ export function globalLeaderboards(
   const earlyArrivalCounts = new Map<string, number>();
   const teammatePairs = new Map<string, TeammatePairTotals>();
   const quartets = new Map<string, QuartetTotals>();
+  const streakGames: {
+    memberId: string;
+    won: boolean;
+    endedAt: number;
+    sessionKey: string;
+    sessionTitle: string;
+    sessionCompletedAt: number;
+    gameOrder: number;
+    sessionOrder: number;
+  }[] = [];
 
   const memberFor = (memberId: string, name: string, at: number) => {
     let row = members.get(memberId);
@@ -163,7 +173,8 @@ export function globalLeaderboards(
     return row;
   };
 
-  for (const session of completedLeaderboardSessions(sources)) {
+  const completedSessions = completedLeaderboardSessions(sources);
+  for (const [sessionOrder, session] of completedSessions.entries()) {
     const attended = new Set<string>();
     const presentAtEnd = new Set<string>();
     const earlyArrivals = new Set<string>();
@@ -182,7 +193,7 @@ export function globalLeaderboards(
       if (firstEightPlayerIds.has(player.id)) earlyArrivals.add(memberId);
     }
 
-    for (const game of session.history) {
+    for (const [gameIndex, game] of session.history.entries()) {
       if (!isCompletedGame(game)) continue;
       if (!Array.isArray(game.teams) || game.teams.length !== 2 ||
           game.teams.some(team => !Array.isArray(team) || team.length !== 2) ||
@@ -271,6 +282,16 @@ export function globalLeaderboards(
           if (!row) return;
           if (teamIndex === winner) row.wins++;
           else row.losses++;
+          streakGames.push({
+            memberId,
+            won: teamIndex === winner,
+            endedAt: game.endedAt,
+            sessionKey: session.sessionKey,
+            sessionTitle: session.title?.trim() || new Date(session.completedAt).toLocaleDateString(),
+            sessionCompletedAt: session.completedAt,
+            gameOrder: gameIndex,
+            sessionOrder,
+          });
         }));
       }
 
@@ -378,6 +399,32 @@ export function globalLeaderboards(
     previousDuo = score;
     return { rank: duoRank, ...row };
   });
+
+  const streaksByMember = new Map<string, typeof streakGames>();
+  streakGames.sort((a, b) =>
+    a.endedAt - b.endedAt ||
+    a.sessionCompletedAt - b.sessionCompletedAt ||
+    a.sessionOrder - b.sessionOrder ||
+    b.gameOrder - a.gameOrder
+  );
+  for (const game of streakGames) {
+    const games = streaksByMember.get(game.memberId) ?? [];
+    games.push(game);
+    streaksByMember.set(game.memberId, games);
+  }
+
+  const longestWinStreaks = [...streaksByMember.entries()].map(([memberId, games]) => {
+    let current = 0;
+    let longest = 0;
+    for (const game of games) {
+      current = game.won ? current + 1 : 0;
+      longest = Math.max(longest, current);
+    }
+    const latest = games[games.length - 1];
+    return { memberId, longest, current, latest };
+  });
+  const longestWinStreakMax = Math.max(0, ...longestWinStreaks.map(row => row.longest));
+  const currentWinStreakMax = Math.max(0, ...longestWinStreaks.map(row => row.current));
 
   const trivia: AllTimeTriviaFact[] = [];
   const addTrivia = (id: string, title: string, detail: string) => {
@@ -522,6 +569,26 @@ export function globalLeaderboards(
         `always-on-time:${row.memberId}`,
         'Always There When You Call, Always On Time',
         `${nameFor(row.memberId, row.name)} (${row.sessions.size} sessions) checked in among the first 8 in every session attended.`,
+      );
+    }
+  }
+
+  if (longestWinStreakMax > 0) {
+    for (const row of longestWinStreaks.filter(row => row.longest === longestWinStreakMax)) {
+      addTrivia(
+        `longest-win-streak:${row.memberId}`,
+        'Longest Win Streak',
+        `${nameFor(row.memberId, row.memberId)} has won ${row.longest} consecutive games.`,
+      );
+    }
+  }
+
+  if (currentWinStreakMax > 0) {
+    for (const row of longestWinStreaks.filter(row => row.current === currentWinStreakMax)) {
+      addTrivia(
+        `current-win-streak:${row.memberId}`,
+        'Current Win Streak',
+        `${nameFor(row.memberId, row.memberId)} has won ${row.current} consecutive games through ${row.latest.sessionTitle} (their latest recorded game).`,
       );
     }
   }
