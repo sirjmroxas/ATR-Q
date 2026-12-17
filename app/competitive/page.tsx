@@ -39,7 +39,7 @@ export default function CompetitivePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(0);
-  const [clockNow, setClockNow] = useState(() => Date.now());
+  const [clockNow, setClockNow] = useState(0);
   const [modal, setModal] = useState<ModalType>(null);
   const [shareNotice, setShareNotice] = useState("");
   const isOrganizer = !!token && !playerView;
@@ -71,7 +71,9 @@ export default function CompetitivePage() {
     return () => window.clearInterval(interval);
   }, [sessionId, refresh]);
   useEffect(() => {
-    const interval = window.setInterval(() => setClockNow(Date.now()), 1000);
+    const tick = () => setClockNow(Date.now());
+    tick();
+    const interval = window.setInterval(tick, 1000);
     return () => window.clearInterval(interval);
   }, []);
   const playerById = useMemo(() => new Map((state?.players || []).map((player) => [player.id, player])), [state]);
