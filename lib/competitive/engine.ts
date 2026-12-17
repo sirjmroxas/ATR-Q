@@ -96,10 +96,11 @@ function makeCrossedTeams(first: [string, string], second: [string, string]): [s
   return Math.random() < 0.5 ? [[first[0], second[0]], [first[1], second[1]]] :
     [[first[0], second[1]], [first[1], second[0]]];
 }
-function addWaiting(state: CompetitiveState, ids: string[]) {
+function addWaiting(state: CompetitiveState, ids: string[], now: number) {
   for (const id of ids) {
     const player = playerFor(state, id);
     if (player && player.status !== "checkedOut") {
+      if (player.status !== "waiting" || !state.queue.includes(id)) player.waitingSince = now;
       player.status = "waiting";
       if (!state.queue.includes(id)) state.queue.push(id);
     }
@@ -108,10 +109,13 @@ function addWaiting(state: CompetitiveState, ids: string[]) {
 function holdPlayers(state: CompetitiveState, ids: string[]) {
   const held = new Set(ids);
   state.queue = state.queue.filter((id) => !held.has(id));
-  for (const id of ids) { const player = playerFor(state, id); if (player) player.status = "held"; }
+  for (const id of ids) {
+    const player = playerFor(state, id);
+    if (player) { player.status = "held"; delete player.waitingSince; }
+  }
 }
-function returnChallengePlayers(state: CompetitiveState, match: CompetitiveMatch) {
-  addWaiting(state, match.teams.flat());
+function returnChallengePlayers(state: CompetitiveState, match: CompetitiveMatch, now: number) {
+  addWaiting(state, match.teams.flat(), now);
 }
 function createMatch(state: CompetitiveState, court: CompetitiveMatch["court"], teams: [string[], string[]], now: number) {
   const match: CompetitiveMatch = { id: crypto.randomUUID(), round: state.roundNumber, court, teams, status: "playing", startedAt: now };
@@ -119,7 +123,11 @@ function createMatch(state: CompetitiveState, court: CompetitiveMatch["court"], 
   for (const team of teams) {
     for (const id of team) {
       const player = playerFor(state, id);
-      if (player) { player.status = "playing"; player.lastPartnerId = team.find((partnerId) => partnerId !== id); }
+      if (player) {
+        player.status = "playing";
+        delete player.waitingSince;
+        player.lastPartnerId = team.find((partnerId) => partnerId !== id);
+      }
     }
   }
   return match;
@@ -191,7 +199,7 @@ function resolveLegacyRound(state: CompetitiveState, championship: CompetitiveMa
   const champWinner = championship.teams[championship.winner!] as [string, string];
   const challengeWinner = state.pendingChallengeWinners;
   if (!challengeWinner) throw new Error("The next challengers are missing.");
-  addWaiting(state, championship.teams[1 - championship.winner!]);
+  addWaiting(state, championship.teams[1 - championship.winner!], now);
   holdPlayers(state, [...champWinner, ...challengeWinner]);
   state.defendingPair = [...champWinner];
   state.challengerPair = [...challengeWinner];
@@ -211,7 +219,7 @@ function resolveOneTrueKingRound(state: CompetitiveState, championship: Competit
 
   // The first Challenge Court winners remain the next challengers. A follow-up game
   // may run while Championship Court is active, but its players return to the queue.
-  addWaiting(state, champLoser);
+  addWaiting(state, champLoser, now);
 
   if (championship.round === 1) {
     holdPlayers(state, [...champWinner, ...challengeWinner]);
@@ -285,7 +293,7 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
       names.forEach((name, index) => {
         if (name.length > 60) throw new Error("Player names must be 60 characters or fewer.");
         const player: CompetitivePlayer = { id: crypto.randomUUID(), memberId: action.memberIds?.[index] || undefined,
-          name, photo: action.photos?.[index] || undefined, status: "waiting", joinedAt: now };
+          name, photo: action.photos?.[index] || undefined, status: "waiting", joinedAt: now, waitingSince: now };
         state.players.push(player); state.queue.push(player.id);
       });
       if (state.currentRound && !state.currentRound.challengeMatchId) startWaitingChallengeCourt(state, now);
@@ -348,7 +356,7 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
           const challengeWinner = match.teams[match.winner!] as [string, string];
           const challengeLoser = match.teams[1 - match.winner!];
           state.pendingChallengeWinners = [...challengeWinner];
-          addWaiting(state, challengeLoser);
+          addWaiting(state, challengeLoser, now);
           holdPlayers(state, challengeWinner);
 
           // Start one fresh Challenge Court game from the queue. Its result cannot
@@ -365,7 +373,7 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
           }
         } else {
           // Do not accumulate another set of waiting challengers or start another game.
-          returnChallengePlayers(state, match);
+          returnChallengePlayers(state, match, now);
         }
       }
       resolveRound(state, now);
@@ -374,7 +382,10 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
     case "endSession": {
       if (state.phase === "ended") break;
       state.phase = "ended"; state.endedAt = now; delete state.currentRound;
-      for (const player of state.players) if (player.status === "playing" || player.status === "held") player.status = "waiting";
+      for (const player of state.players) if (player.status === "playing" || player.status === "held") {
+        player.status = "waiting";
+        player.waitingSince = now;
+      }
       state.queue = state.players.filter((player) => player.status === "waiting").map((player) => player.id);
       break;
     }
