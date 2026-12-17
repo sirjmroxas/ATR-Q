@@ -25,9 +25,18 @@ legacy = applyCompetitiveAction(legacy, { type: "start" }, now + 3);
 assert.equal(legacy.phase, "active");
 assert.equal(legacy.roundNumber, 1);
 assert.equal(legacy.queue.length, 4);
+assert.ok(legacy.players.filter((player) => legacy.queue.includes(player.id)).every((player) => player.waitingSince === now + 2),
+  "newly checked-in players start their waiting clock immediately");
+assert.ok(legacy.matches.filter((match) => match.status === "playing").every((match) => match.startedAt === now + 3),
+  "each live court records its own match start time");
+assert.ok(legacy.matches.filter((match) => match.status === "playing").flatMap((match) => match.teams.flat())
+  .every((id) => legacy.players.find((player) => player.id === id).waitingSince === undefined),
+  "players leave the waiting clock when they go on court");
 legacy = finishRound(legacy, 0, 0, now + 4);
 assert.equal(legacy.roundNumber, 2);
 assert.equal(legacy.phase, "active");
+assert.ok(legacy.players.filter((player) => player.status === "waiting").every((player) => player.waitingSince === now + 5),
+  "players returning from a completed round receive a fresh waiting start time");
 assert.equal(legacy.queue.length, 4);
 legacy = finishRound(legacy, 1, 0, now + 7);
 assert.equal(legacy.roundNumber, 3);
