@@ -117,6 +117,14 @@ function holdPlayers(state: CompetitiveState, ids: string[]) {
 function returnChallengePlayers(state: CompetitiveState, match: CompetitiveMatch, now: number) {
   addWaiting(state, match.teams.flat(), now);
 }
+function initializeKingWinCounts(state: CompetitiveState) {
+  if (state.oneTrueKing !== true) return;
+  for (const player of state.players) if (player.kingWins === undefined) player.kingWins = 0;
+  const currentKing = state.kingId ? playerFor(state, state.kingId) : undefined;
+  if (currentKing) currentKing.kingWins = Math.max(currentKing.kingWins || 0, state.kingVictories || 1);
+  const longestKing = state.longestKingId ? playerFor(state, state.longestKingId) : undefined;
+  if (longestKing) longestKing.kingWins = Math.max(longestKing.kingWins || 0, state.longestKingVictories || 1);
+}
 function createMatch(state: CompetitiveState, court: CompetitiveMatch["court"], teams: [string[], string[]], now: number) {
   const match: CompetitiveMatch = { id: crypto.randomUUID(), round: state.roundNumber, court, teams, status: "playing", startedAt: now };
   state.matches.push(match);
@@ -235,6 +243,8 @@ function resolveOneTrueKingRound(state: CompetitiveState, championship: Competit
     if (!king || !defeatedCoKing) throw new Error("The coronation match must include both co-kings.");
     const kingPartner = champWinner.find((id) => id !== king)!;
     holdPlayers(state, [...champWinner, ...challengeWinner]);
+    const crownedPlayer = playerFor(state, king);
+    if (crownedPlayer) crownedPlayer.kingWins = (crownedPlayer.kingWins || 0) + 1;
     state.kingId = king;
     state.kingPreviousPartnerId = kingPartner;
     state.kingVictories = 1;
@@ -254,8 +264,15 @@ function resolveOneTrueKingRound(state: CompetitiveState, championship: Competit
     const newKingId = winnerHasKing ? kingId : previousPartnerId;
     const newPreviousPartnerId = champWinner.find((id) => id !== newKingId)!;
     holdPlayers(state, [...champWinner, ...challengeWinner]);
-    if (winnerHasKing) state.kingVictories = (state.kingVictories || 1) + 1;
-    else state.kingVictories = 1;
+    if (winnerHasKing) {
+      state.kingVictories = (state.kingVictories || 1) + 1;
+      const defendingKing = playerFor(state, kingId);
+      if (defendingKing) defendingKing.kingWins = (defendingKing.kingWins || 0) + 1;
+    } else {
+      state.kingVictories = 1;
+      const newlyCrownedKing = playerFor(state, previousPartnerId);
+      if (newlyCrownedKing) newlyCrownedKing.kingWins = (newlyCrownedKing.kingWins || 0) + 1;
+    }
     if (state.kingVictories > (state.longestKingVictories || 0)) {
       state.longestKingId = newKingId;
       state.longestKingVictories = state.kingVictories;
@@ -283,6 +300,7 @@ function resolveRound(state: CompetitiveState, now: number) {
 
 export function applyCompetitiveAction(input: CompetitiveState, action: CompetitiveAction, now = Date.now()): CompetitiveState {
   const state = clone(input);
+  initializeKingWinCounts(state);
   const requirePlayer = (id: string) => { const player = playerFor(state, id); if (!player) throw new Error("Player not found."); return player; };
   switch (action.type) {
     case "addPlayers": {
@@ -293,7 +311,7 @@ export function applyCompetitiveAction(input: CompetitiveState, action: Competit
       names.forEach((name, index) => {
         if (name.length > 60) throw new Error("Player names must be 60 characters or fewer.");
         const player: CompetitivePlayer = { id: crypto.randomUUID(), memberId: action.memberIds?.[index] || undefined,
-          name, photo: action.photos?.[index] || undefined, status: "waiting", joinedAt: now, waitingSince: now };
+          name, photo: action.photos?.[index] || undefined, status: "waiting", kingWins: 0, joinedAt: now, waitingSince: now };
         state.players.push(player); state.queue.push(player.id);
       });
       if (state.currentRound && !state.currentRound.challengeMatchId) startWaitingChallengeCourt(state, now);
