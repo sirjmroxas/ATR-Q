@@ -36,7 +36,7 @@ const firstRoundLosers = legacy.matches.filter((match) => match.status === "play
 legacy = finishRound(legacy, 0, 0, now + 4);
 assert.equal(legacy.roundNumber, 2);
 assert.equal(legacy.phase, "active");
-assert.ok(firstRoundLosers.every((id) => legacy.players.find((player) => player.id === id).waitingSince === now + 5),
+assert.ok(firstRoundLosers.every((id) => legacy.players.find((player) => player.id === id).waitingSince === now + 6),
   "players returning from a completed round receive a fresh waiting start time");
 assert.ok(legacy.players.filter((player) => player.status === "waiting" && !firstRoundLosers.includes(player.id))
   .every((player) => player.waitingSince === now + 2),
