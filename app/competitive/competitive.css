@@ -332,3 +332,25 @@
   .competitive-rankings-player{gap:7px}
   .competitive-rankings-player>img,.competitive-rankings-player>span{width:26px;height:26px;flex-basis:26px}
 }
+
+
+/* The player guide is collapsed by default to keep the live board compact. */
+.competitive-format-guide{padding:0}
+.competitive-format-heading{padding:15px 18px;list-style:none;cursor:pointer}
+.competitive-format-heading::-webkit-details-marker{display:none}
+.competitive-format-heading:focus-visible{outline:2px solid #7298c5;outline-offset:3px;border-radius:6px}
+.competitive-format-summary-meta{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.competitive-format-expand{display:inline-flex;align-items:center;gap:5px;color:#71869f;font-size:10px;font-weight:700;white-space:nowrap}
+.competitive-format-expand svg{transition:transform .18s ease}
+.competitive-format-guide[open] .competitive-format-expand svg{transform:rotate(180deg)}
+.competitive-format-guide[open] .competitive-format-expand{font-size:0}
+.competitive-format-guide[open] .competitive-format-expand:before{content:"Hide guide";font-size:10px}
+.competitive-format-content{padding:0 21px 19px}
+@media(max-width:620px){
+  .competitive-format-heading{padding:14px 13px}
+  .competitive-format-summary-meta{gap:7px}
+  .competitive-format-expand{font-size:0}
+  .competitive-format-expand:before{content:"Guide";font-size:9px}
+  .competitive-format-guide[open] .competitive-format-expand:before{content:"Hide"}
+  .competitive-format-content{padding:0 13px 15px}
+}
