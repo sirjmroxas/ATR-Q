@@ -150,6 +150,15 @@ export function globalLeaderboards(
   const earlyArrivalCounts = new Map<string, number>();
   const teammatePairs = new Map<string, TeammatePairTotals>();
   const quartets = new Map<string, QuartetTotals>();
+  const streakGames: {
+    memberId: string;
+    won: boolean;
+    endedAt: number;
+    sessionTitle: string;
+    sessionCompletedAt: number;
+    gameOrder: number;
+    sessionOrder: number;
+  }[] = [];
 
   const memberFor = (memberId: string, name: string, at: number) => {
     let row = members.get(memberId);
@@ -163,7 +172,8 @@ export function globalLeaderboards(
     return row;
   };
 
-  for (const session of completedLeaderboardSessions(sources)) {
+  const completedSessions = completedLeaderboardSessions(sources);
+  for (const [sessionOrder, session] of completedSessions.entries()) {
     const attended = new Set<string>();
     const presentAtEnd = new Set<string>();
     const earlyArrivals = new Set<string>();
@@ -182,7 +192,7 @@ export function globalLeaderboards(
       if (firstEightPlayerIds.has(player.id)) earlyArrivals.add(memberId);
     }
 
-    for (const game of session.history) {
+    for (const [gameIndex, game] of session.history.entries()) {
       if (!isCompletedGame(game)) continue;
       if (!Array.isArray(game.teams) || game.teams.length !== 2 ||
           game.teams.some(team => !Array.isArray(team) || team.length !== 2) ||
@@ -271,6 +281,20 @@ export function globalLeaderboards(
           if (!row) return;
           if (teamIndex === winner) row.wins++;
           else row.losses++;
+        }));
+      }
+      if (uniqueGame) {
+        ids.forEach((team, teamIndex) => team.forEach(memberId => {
+          if (!memberId) return;
+          streakGames.push({
+            memberId,
+            won: winner !== undefined && teamIndex === winner,
+            endedAt: game.endedAt,
+            sessionTitle: session.title?.trim() || new Date(session.completedAt).toLocaleDateString(),
+            sessionCompletedAt: session.completedAt,
+            gameOrder: gameIndex,
+            sessionOrder,
+          });
         }));
       }
 
@@ -379,140 +403,207 @@ export function globalLeaderboards(
     return { rank: duoRank, ...row };
   });
 
+  const streaksByMember = new Map<string, typeof streakGames>();
+  streakGames.sort((a, b) =>
+    a.endedAt - b.endedAt ||
+    a.sessionCompletedAt - b.sessionCompletedAt ||
+    a.sessionOrder - b.sessionOrder ||
+    b.gameOrder - a.gameOrder
+  );
+  for (const game of streakGames) {
+    const games = streaksByMember.get(game.memberId) ?? [];
+    games.push(game);
+    streaksByMember.set(game.memberId, games);
+  }
+
+  const longestWinStreaks = [...streaksByMember.entries()].map(([memberId, games]) => {
+    let current = 0;
+    let longest = 0;
+    for (const game of games) {
+      current = game.won ? current + 1 : 0;
+      longest = Math.max(longest, current);
+    }
+    const latest = games[games.length - 1];
+    return { memberId, longest, current, latest };
+  });
+  const longestWinStreakMax = Math.max(0, ...longestWinStreaks.map(row => row.longest));
+  const currentWinStreakMax = Math.max(0, ...longestWinStreaks.map(row => row.current));
+
   const trivia: AllTimeTriviaFact[] = [];
+  const addTrivia = (id: string, title: string, detail: string) => {
+    trivia.push({ id, title, detail });
+  };
 
   const mostSessions = bySessions[0];
   if (mostSessions?.sessions) {
-    trivia.push({
-      id: 'sessions',
-      title: 'Akala Ko Rest Day',
-      detail: `${mostSessions.name} has attended ${mostSessions.sessions} sessions.`,
-    });
+    const leaders = bySessions.filter(row => row.sessions === mostSessions.sessions);
+    for (const row of leaders) {
+      addTrivia(
+        `sessions:${row.memberId}`,
+        'Akala Ko Rest Day',
+        `${row.name} has attended ${row.sessions} sessions.`,
+      );
+    }
   }
 
   const mostGamesOverall = byGames[0];
   if (mostGamesOverall?.games) {
-    trivia.push({
-      id: 'most-games-overall',
-      title: 'Palong palo yarn?',
-      detail: `${mostGamesOverall.name} has played ${mostGamesOverall.games} games across completed sessions.`,
-    });
+    const leaders = byGames.filter(row => row.games === mostGamesOverall.games);
+    for (const row of leaders) {
+      addTrivia(
+        `most-games-overall:${row.memberId}`,
+        'Palong palo yarn?',
+        `${row.name} has played ${row.games} games across completed sessions.`,
+      );
+    }
   }
 
-  const netWinsLeader = classic.filter(row => row.rank === 1);
-  if (netWinsLeader.length) {
-    trivia.push({
-      id: 'net-wins',
-      title: 'The champ is here!',
-      detail: netWinsLeader.map(row => `${row.name} (${row.netWins > 0 ? '+' : ''}${row.netWins} net wins)`).join(' · '),
-    });
+  const netWinsLeaders = classic.filter(row => row.rank === 1);
+  for (const row of netWinsLeaders) {
+    addTrivia(
+      `net-wins:${row.memberId}`,
+      'The champ is here!',
+      `${row.name} (${row.netWins > 0 ? '+' : ''}${row.netWins} net wins)`,
+    );
   }
 
-  const winPercentageLeader = winPercentage.filter(row => row.rank === 1);
-  if (winPercentageLeader.length) {
-    trivia.push({
-      id: 'win-percentage',
-      title: 'All I do is win win win',
-      detail: winPercentageLeader.map(row => `${row.name} (${(row.winPercentage * 100).toFixed(1)}% across ${row.games} games)`).join(' · '),
-    });
+  const winPercentageLeaders = winPercentage.filter(row => row.rank === 1);
+  for (const row of winPercentageLeaders) {
+    addTrivia(
+      `win-percentage:${row.memberId}`,
+      'All I do is win win win',
+      `${row.name} (${(row.winPercentage * 100).toFixed(1)}% across ${row.games} games)`,
+    );
   }
 
   const dynamicDuoLeaders = dynamicDuos.filter(row => row.rank === 1);
-  if (dynamicDuoLeaders.length) {
-    trivia.push({
-      id: 'dynamic-duo',
-      title: 'Tag Team Champions of the world',
-      detail: dynamicDuoLeaders.map(row =>
-        `${row.names[0]} and ${row.names[1]} have played ${row.games} games together with a ${(row.winPercentage * 100).toFixed(1)}% win rate.`
-      ).join(' '),
-    });
+  for (const row of dynamicDuoLeaders) {
+    addTrivia(
+      `dynamic-duo:${row.memberIds.join(':')}`,
+      'Tag Team Champions of the world',
+      `${row.names[0]} and ${row.names[1]} have played ${row.games} games together with a ${(row.winPercentage * 100).toFixed(1)}% win rate.`,
+    );
   }
 
-  const socialButterfly = [...socialConnections.entries()]
+  const socialButterflyLeaders = [...socialConnections.entries()]
     .map(([memberId, players]) => ({ memberId, count: players.size }))
-    .sort((a, b) => b.count - a.count || nameFor(a.memberId, a.memberId).localeCompare(nameFor(b.memberId, b.memberId)))[0];
-  if (socialButterfly?.count) {
-    trivia.push({
-      id: 'social-butterfly',
-      title: 'The Social Butterfly',
-      detail: `${nameFor(socialButterfly.memberId, socialButterfly.memberId)} has shared the court with ${socialButterfly.count} different players.`,
-    });
+    .sort((a, b) => b.count - a.count || nameFor(a.memberId, a.memberId).localeCompare(nameFor(b.memberId, b.memberId)));
+  const socialButterflyMax = socialButterflyLeaders[0]?.count ?? 0;
+  if (socialButterflyMax > 0) {
+    for (const row of socialButterflyLeaders.filter(row => row.count === socialButterflyMax)) {
+      addTrivia(
+        `social-butterfly:${row.memberId}`,
+        'The Social Butterfly',
+        `${nameFor(row.memberId, row.memberId)} has shared the court with ${row.count} different players.`,
+      );
+    }
   }
 
-  const besties = [...teammatePairs.values()]
+  const bestiesCandidates = [...teammatePairs.values()]
     .filter(row => row.games >= DUO_MIN_GAMES)
     .sort((a, b) => b.games - a.games ||
       nameFor(a.memberIds[0], a.names[0]).localeCompare(nameFor(b.memberIds[0], b.names[0])) ||
-      nameFor(a.memberIds[1], a.names[1]).localeCompare(nameFor(b.memberIds[1], b.names[1])))[0];
-  if (besties) {
-    trivia.push({
-      id: 'besties',
-      title: 'Besties yarn?',
-      detail: `${nameFor(besties.memberIds[0], besties.names[0])} and ${nameFor(besties.memberIds[1], besties.names[1])} have partnered ${besties.games} times.`,
-    });
+      nameFor(a.memberIds[1], a.names[1]).localeCompare(nameFor(b.memberIds[1], b.names[1])));
+  const bestiesMax = bestiesCandidates[0]?.games ?? 0;
+  if (bestiesMax >= DUO_MIN_GAMES) {
+    for (const row of bestiesCandidates.filter(row => row.games === bestiesMax)) {
+      addTrivia(
+        `besties:${row.memberIds.join(':')}`,
+        'Besties yarn?',
+        `${nameFor(row.memberIds[0], row.names[0])} and ${nameFor(row.memberIds[1], row.names[1])} have partnered ${row.games} times.`,
+      );
+    }
   }
 
-  const repeatedQuartet = [...quartets.values()]
+  const quartetCandidates = [...quartets.values()]
     .filter(row => row.games >= 2)
-    .sort((a, b) => b.games - a.games ||
-      a.memberIds.join('|').localeCompare(b.memberIds.join('|')))[0];
-  if (repeatedQuartet) {
-    const names = repeatedQuartet.memberIds.map((memberId, index) =>
-      nameFor(memberId, repeatedQuartet.names[index]));
-    trivia.push({
-      id: 'quartet',
-      title: 'Kayo nanaman?',
-      detail: `${names.join(', ')} have crossed paths in ${repeatedQuartet.games} games.`,
-    });
+    .sort((a, b) => b.games - a.games || a.memberIds.join('|').localeCompare(b.memberIds.join('|')));
+  const quartetMax = quartetCandidates[0]?.games ?? 0;
+  if (quartetMax >= 2) {
+    for (const row of quartetCandidates.filter(row => row.games === quartetMax)) {
+      const names = row.memberIds.map((memberId, index) => nameFor(memberId, row.names[index]));
+      addTrivia(
+        `quartet:${row.memberIds.join(':')}`,
+        'Kayo nanaman?',
+        `${names.join(', ')} have crossed paths in ${row.games} games.`,
+      );
+    }
   }
 
   const lastManStanding = [...endSessionCounts.entries()]
     .sort((a, b) => b[1] - a[1] || nameFor(a[0], a[0]).localeCompare(nameFor(b[0], b[0])));
-  if (lastManStanding.length && lastManStanding[0][1] > 0) {
-    const leaders = lastManStanding.filter(([, count]) => count === lastManStanding[0][1]);
-    trivia.push({
-      id: 'last-man-standing',
-      title: 'Last Man Standing',
-      detail: leaders.map(([memberId, count]) => `${nameFor(memberId, memberId)} (${count} sessions)`).join(' · '),
-    });
+  const lastManStandingMax = lastManStanding[0]?.[1] ?? 0;
+  if (lastManStandingMax > 0) {
+    for (const [memberId, count] of lastManStanding.filter(([, value]) => value === lastManStandingMax)) {
+      addTrivia(
+        `last-man-standing:${memberId}`,
+        'Last Man Standing',
+        `${nameFor(memberId, memberId)} (${count} sessions)`,
+      );
+    }
   }
 
   const sessionGameLeaders = [...gamesBySession.entries()].flatMap(([memberId, sessions]) =>
     [...sessions.entries()].map(([sessionKey, games]) => ({ memberId, games, sessionKey }))
   ).sort((a, b) => b.games - a.games || nameFor(a.memberId, a.memberId).localeCompare(nameFor(b.memberId, b.memberId)));
-  if (sessionGameLeaders.length && sessionGameLeaders[0].games > 0) {
-    const maxGames = sessionGameLeaders[0].games;
-    const leaders = [...new Map(sessionGameLeaders.filter(row => row.games === maxGames)
-      .map(row => [row.memberId, row])).values()];
-    trivia.push({
-      id: 'games-in-session',
-      title: 'Kaya Pa, Bes?',
-      detail: `${leaders.map(row => nameFor(row.memberId, row.memberId)).join(', ')} played ${maxGames} games in a single session.`,
-    });
+  const maxGamesInSession = sessionGameLeaders[0]?.games ?? 0;
+  if (maxGamesInSession > 0) {
+    const leadersByMember = new Map<string, typeof sessionGameLeaders[number]>();
+    for (const row of sessionGameLeaders) {
+      if (row.games !== maxGamesInSession) continue;
+      if (!leadersByMember.has(row.memberId)) leadersByMember.set(row.memberId, row);
+    }
+    for (const row of leadersByMember.values()) {
+      addTrivia(
+        `games-in-session:${row.memberId}`,
+        'Kaya Pa, Bes?',
+        `${nameFor(row.memberId, row.memberId)} played ${row.games} games in a single session.`,
+      );
+    }
   }
 
   const alwaysThere = [...members.values()]
     .filter(row => row.sessions.size >= 3 && earlyArrivalCounts.get(row.memberId) === row.sessions.size)
     .sort((a, b) => b.sessions.size - a.sessions.size || nameFor(a.memberId, a.name).localeCompare(nameFor(b.memberId, b.name)));
-  if (alwaysThere.length) {
-    const topSessions = alwaysThere[0].sessions.size;
-    const leaders = alwaysThere.filter(row => row.sessions.size === topSessions);
-    trivia.push({
-      id: 'always-on-time',
-      title: 'Always There When You Call, Always On Time',
-      detail: leaders.map(row => `${nameFor(row.memberId, row.name)} (${row.sessions.size} sessions)`).join(' · ') +
-        ' checked in among the first 8 in every session attended.',
-    });
+  const alwaysThereMax = alwaysThere[0]?.sessions.size ?? 0;
+  if (alwaysThereMax >= 3) {
+    for (const row of alwaysThere.filter(row => row.sessions.size === alwaysThereMax)) {
+      addTrivia(
+        `always-on-time:${row.memberId}`,
+        'Always There When You Call, Always On Time',
+        `${nameFor(row.memberId, row.name)} (${row.sessions.size} sessions) checked in among the first 8 in every session attended.`,
+      );
+    }
+  }
+
+  if (longestWinStreakMax > 0) {
+    for (const row of longestWinStreaks.filter(row => row.longest === longestWinStreakMax)) {
+      addTrivia(
+        `longest-win-streak:${row.memberId}`,
+        'Longest Win Streak',
+        `${nameFor(row.memberId, row.memberId)} has won ${row.longest} consecutive games.`,
+      );
+    }
+  }
+
+  if (currentWinStreakMax > 0) {
+    for (const row of longestWinStreaks.filter(row => row.current === currentWinStreakMax)) {
+      addTrivia(
+        `current-win-streak:${row.memberId}`,
+        'Current Win Streak',
+        `${nameFor(row.memberId, row.memberId)} has won ${row.current} consecutive games through ${row.latest.sessionTitle} (their latest recorded game).`,
+      );
+    }
   }
 
   const oneSessionVisitors = [...members.values()].filter(row => row.sessions.size === 1);
   if (oneSessionVisitors.length) {
     const selected = oneSessionVisitors[Math.floor(Math.random() * oneSessionVisitors.length)];
-    trivia.push({
-      id: 'baby-come-back',
-      title: 'Baby Come Back...',
-      detail: `${nameFor(selected.memberId, selected.name)} has attended one session. We hope to see them again soon!`,
-    });
+    addTrivia(
+      'baby-come-back',
+      'Baby Come Back...',
+      `${nameFor(selected.memberId, selected.name)} has attended one session. We hope to see them again soon!`,
+    );
   }
 
   return { classic, winPercentage, mostActiveBySessions, mostActiveByGames, dynamicDuos, trivia };
