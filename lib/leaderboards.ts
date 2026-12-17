@@ -105,7 +105,8 @@ type QuartetTotals = {
 
 const CLASSIC_MIN_GAMES = 10;
 const WIN_PERCENTAGE_MIN_GAMES = 10;
-const DUO_MIN_GAMES = 3;
+const DUO_MIN_GAMES = 3; // Besties trivia threshold
+const DYNAMIC_DUO_MIN_GAMES = 5;
 const pairKey = (a: string, b: string) => [a, b].sort().join('|');
 
 function isCompletedGame(game: Game) {
@@ -380,7 +381,7 @@ export function globalLeaderboards(
   const mostActiveByGames = byGames.map((row, index) => ({ rank: index + 1, ...row }));
 
   const duoCandidates = [...duos.values()]
-    .filter(row => row.games >= DUO_MIN_GAMES && row.wins + row.losses > 0)
+    .filter(row => row.games >= DYNAMIC_DUO_MIN_GAMES && row.wins + row.losses > 0)
     .map(row => ({
       memberIds: row.memberIds,
       names: [
