@@ -248,11 +248,13 @@ export default function CompetitivePage() {
     <section className="competitive-intro"><div><h1>King of the Court</h1></div>
       {isOrganizer && <div className="competitive-intro-actions"><button className="competitive-button secondary" onClick={() => { setShareNotice(""); setModal("share"); }}><QrCode size={16}/>Share player view</button><button className="competitive-button" onClick={() => void openCheckin()} disabled={busy}><UserPlus size={16}/>Check in players</button>{state.oneTrueKing !== true && <button className="competitive-button secondary" onClick={() => { setError(""); setFirstLink(""); setSecondLink(""); setModal("link"); }} disabled={busy}><Users size={16}/>Link players</button>}</div>}
     </section>
-    {playerView && <section className="competitive-format-guide" aria-label="How King of the Court works">
-      <div className="competitive-format-heading">
+    {playerView && <details className="competitive-format-guide">
+      <summary className="competitive-format-heading">
+        <div>
         <div><span className="competitive-format-eyebrow">QUICK PLAYER GUIDE</span><h2>How this format works</h2></div>
-        <span className="competitive-format-mode">{state.oneTrueKing === true ? "ONE TRUE KING" : "TEAM DEFENSE"}</span>
-      </div>
+        <span className="competitive-format-summary-meta"><span className="competitive-format-mode">{state.oneTrueKing === true ? "ONE TRUE KING" : "TEAM DEFENSE"}</span><span className="competitive-format-expand">Show guide <ChevronDown size={15} aria-hidden="true"/></span></span>
+      </summary>
+      <div className="competitive-format-content">
       <p className="competitive-format-lead">{state.oneTrueKing === true
         ? "Two courts run at once. Win on the Championship Court to stay in the title race; win on the Challenge Court to earn a shot at it. The crown is individual, even though every game is doubles."
         : "Two courts run at once. The Championship pair defends its place; the Challenge pair that wins earns the next shot. The goal is to keep your team on the Championship Court."}</p>
@@ -272,7 +274,8 @@ export default function CompetitivePage() {
         <article className="competitive-format-step"><b>WHAT THE LABELS MEAN</b><p>“Championship Court” is the title/defending court. “Challenge Court” is where the next challengers are decided. “Ready to challenge” means the winning pair is waiting for Championship Court to finish.</p></article>
       </div>}
       <div className="competitive-format-footer"><strong>In short:</strong> Championship Court decides who holds the top spot. Challenge Court decides who gets the next shot. Check the court labels and queue after every result.</div>
-    </section>}
+      </div>
+    </details>}
     {isOrganizer && state.phase === "waiting" && <section className="competitive-mode-setting">
       <label><input type="checkbox" checked={state.oneTrueKing === true} disabled={busy} onChange={(event) => void mutate({ type: "setOneTrueKing", enabled: event.target.checked })}/><span><strong>One True King</strong><small>Individual crown and victory count. Turn off to use the original team-based format.</small></span></label>
     </section>}
