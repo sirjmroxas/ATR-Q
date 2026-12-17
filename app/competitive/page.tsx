@@ -8,6 +8,15 @@ type MemberOption = { id: string; name: string; displayName: string; photo: stri
 type ApiData = { state?: CompetitiveState; members?: MemberOption[]; error?: string };
 type ModalType = "checkin" | "link" | "winner" | "share" | null;
 const initials = (name: string) => name.split(/\s+/).map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+function formatElapsed(startedAt: number, now: number) {
+  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return hours
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`
+    : `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+}
 function QR({ url, size = 240 }: { url: string; size?: number }) {
   const data = useMemo(() => { const qr = qrGenerator(0, "M"); qr.addData(url); qr.make(); let path = ""; const count = qr.getModuleCount(); for (let y = 0; y < count; y++) for (let x = 0; x < count; x++) if (qr.isDark(y, x)) path += `M${x + 4} ${y + 4}h1v1h-1z`; return { path, size: count + 8 }; }, [url]);
   return <svg role="img" aria-label="Scan to open the live Competitive player view" width={size} height={size} viewBox={`0 0 ${data.size} ${data.size}`} shapeRendering="crispEdges"><rect width={data.size} height={data.size} fill="#fff"/><path d={data.path} fill="#06234a"/></svg>;
@@ -30,6 +39,7 @@ export default function CompetitivePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(0);
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const [modal, setModal] = useState<ModalType>(null);
   const [shareNotice, setShareNotice] = useState("");
   const isOrganizer = !!token && !playerView;
@@ -60,6 +70,10 @@ export default function CompetitivePage() {
     const interval = window.setInterval(() => void refresh(), 5000);
     return () => window.clearInterval(interval);
   }, [sessionId, refresh]);
+  useEffect(() => {
+    const interval = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, []);
   const playerById = useMemo(() => new Map((state?.players || []).map((player) => [player.id, player])), [state]);
   const queuePlayers = (state?.queue || []).map((id) => playerById.get(id)).filter((player): player is NonNullable<typeof player> => !!player);
   const currentMatches = useMemo(() => {
@@ -158,7 +172,13 @@ export default function CompetitivePage() {
     return <article className={"competitive-court " + (isChampionship ? "championship" : "challenge")} key={match.id}>
       <div className="competitive-court-top">
         <div className="competitive-court-heading"><span className="competitive-court-number">{String(index + 1).padStart(2, "0")}</span><div className="competitive-court-title"><h3>{isChampionship && <Crown size={16} aria-hidden="true"/>}{isChampionship ? "Championship Court" : "Challenge Court"}</h3>{!isChampionship && <span className={"competitive-court-role next" + (challengeReady ? " ready" : "")}>{challengeReady ? "READY TO CHALLENGE" : "NEXT CHALLENGERS"}</span>}</div></div>
-        <span className={"competitive-court-badge " + (challengeReady ? "ready" : isCompleted ? "completed" : "live")}>{challengeReady ? "Ready to challenge" : isCompleted ? "Completed" : "In play"}</span>
+        <div className="competitive-court-status">
+          <span className={"competitive-court-badge " + (challengeReady ? "ready" : isCompleted ? "completed" : "live")}>{challengeReady ? "Ready to challenge" : isCompleted ? "Completed" : "In play"}</span>
+          <span className="competitive-court-timer" aria-label={`Match duration ${formatElapsed(match.startedAt, isCompleted ? match.endedAt || match.startedAt : clockNow)}`}>
+            <small>{isCompleted ? "DURATION" : "ELAPSED"}</small>
+            <strong>{formatElapsed(match.startedAt, isCompleted ? match.endedAt || match.startedAt : clockNow)}</strong>
+          </span>
+        </div>
       </div>
       <div className="competitive-court-visual">
         <div className="competitive-court-lines"><span/><span/><span/></div>
@@ -228,7 +248,7 @@ export default function CompetitivePage() {
           <span className="competitive-queue-position">{index + 1}</span>
           {playerAvatar(player.id)}
           <span className="competitive-queue-identity"><strong>{player.name}</strong><small>{player.linkedPartnerId ? "Linked partnership" : "Waiting to play"}</small></span>
-          <span className="competitive-queue-status">Waiting</span>
+          <span className="competitive-queue-status">Waiting {formatElapsed(player.waitingSince ?? player.joinedAt, clockNow)}</span>
         </div>)}
         {!queuePlayers.length && <div className="competitive-queue-empty"><span className="competitive-muted">Nobody waiting right now.</span></div>}
       </div>{state.phase === "awaiting_players" && <p className="competitive-muted" style={{ marginTop: 12 }}>{state.oneTrueKing === true && state.roundNumber >= 2 ? "Four eligible players are needed for the Challenge Court; Championship winners and promoted challengers return automatically." : "Four eligible players are needed to start the next round."}</p>}
