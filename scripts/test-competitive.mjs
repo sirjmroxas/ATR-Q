@@ -32,11 +32,15 @@ assert.ok(legacy.matches.filter((match) => match.status === "playing").every((ma
 assert.ok(legacy.matches.filter((match) => match.status === "playing").flatMap((match) => match.teams.flat())
   .every((id) => legacy.players.find((player) => player.id === id).waitingSince === undefined),
   "players leave the waiting clock when they go on court");
+const firstRoundLosers = legacy.matches.filter((match) => match.status === "playing").flatMap((match) => match.teams[1]);
 legacy = finishRound(legacy, 0, 0, now + 4);
 assert.equal(legacy.roundNumber, 2);
 assert.equal(legacy.phase, "active");
-assert.ok(legacy.players.filter((player) => player.status === "waiting").every((player) => player.waitingSince === now + 5),
+assert.ok(firstRoundLosers.every((id) => legacy.players.find((player) => player.id === id).waitingSince === now + 5),
   "players returning from a completed round receive a fresh waiting start time");
+assert.ok(legacy.players.filter((player) => player.status === "waiting" && !firstRoundLosers.includes(player.id))
+  .every((player) => player.waitingSince === now + 2),
+  "players who were already waiting keep their original waiting start time");
 assert.equal(legacy.queue.length, 4);
 legacy = finishRound(legacy, 1, 0, now + 7);
 assert.equal(legacy.roundNumber, 3);
