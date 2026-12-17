@@ -85,7 +85,7 @@ export default function LeaderboardsPage() {
       ? 'Ranked by win percentage, with games played as the tie-breaker. Minimum 10 completed games.'
     : board === 'active'
       ? 'A count of completed sessions attended or completed games played.'
-      : 'Ranked by win percentage, with games together as the tie-breaker. Minimum 3 games together.';
+      : 'Ranked by win percentage, with games together as the tie-breaker. Minimum 5 games together.';
 
   return (
     <div className="home-page" style={{ '--primary': '#0b2e63', '--accent': '#e8ff4d' } as CSSProperties}>
@@ -166,7 +166,7 @@ export default function LeaderboardsPage() {
                     <td style={numberStyle}>{(row.winPercentage * 100).toFixed(1)}%</td><td style={numberStyle}>{row.wins}</td><td style={numberStyle}>{row.losses}</td><td style={numberStyle}>{row.games}</td>
                   </tr>)}</tbody>
                 </table>
-              </div> : <Empty title="No qualified pairs yet" detail="A pair needs at least 3 games together with a recorded result to appear here." />
+              </div> : <Empty title="No qualified pairs yet" detail="A pair needs at least 5 games together with a recorded result to appear here." />
             )}
 
           {((board === 'classic' ? data?.classic.length : board === 'winPercentage' ? data?.winPercentage.length : board === 'active' ? activity.length : data?.dynamicDuos.length) ?? 0) > 10 && (
