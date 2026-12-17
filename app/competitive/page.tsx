@@ -253,6 +253,7 @@ export default function CompetitivePage() {
         <div>
         <div><span className="competitive-format-eyebrow">QUICK PLAYER GUIDE</span><h2>How this format works</h2></div>
         <span className="competitive-format-summary-meta"><span className="competitive-format-mode">{state.oneTrueKing === true ? "ONE TRUE KING" : "TEAM DEFENSE"}</span><span className="competitive-format-expand">Show guide <ChevronDown size={15} aria-hidden="true"/></span></span>
+        </div>
       </summary>
       <div className="competitive-format-content">
       <p className="competitive-format-lead">{state.oneTrueKing === true
