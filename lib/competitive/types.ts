@@ -1,6 +1,7 @@
 export type CompetitivePlayer = {
   id: string; memberId?: string; name: string; photo?: string;
   status: "waiting" | "playing" | "held" | "checkedOut";
+  kingWins?: number;
   linkedPartnerId?: string; lastPartnerId?: string; joinedAt: number; waitingSince?: number;
 };
 export type CompetitiveMatch = {
