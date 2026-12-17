@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Search, X, UserPlus, Users, Crown, QrCode, Copy, ExternalLink } from "lucide-react";
+import { Search, X, UserPlus, Users, Crown, QrCode, Copy, ExternalLink, ChevronDown } from "lucide-react";
 import qrGenerator from "../../lib/qr-generator";
 import "./competitive.css";
 import type { CompetitiveAction, CompetitiveState, CompetitiveMatch } from "../../lib/competitive/types";
@@ -42,6 +42,7 @@ export default function CompetitivePage() {
   const [clockNow, setClockNow] = useState(0);
   const [modal, setModal] = useState<ModalType>(null);
   const [shareNotice, setShareNotice] = useState("");
+  const [showRankings, setShowRankings] = useState(false);
   const isOrganizer = !!token && !playerView;
   const playerUrl = typeof window !== "undefined" && sessionId ? `${window.location.origin}/competitive?session=${encodeURIComponent(sessionId)}&view=board` : "";
   async function copyPlayerLink() {
@@ -77,6 +78,37 @@ export default function CompetitivePage() {
     return () => window.clearInterval(interval);
   }, []);
   const playerById = useMemo(() => new Map((state?.players || []).map((player) => [player.id, player])), [state]);
+  const sessionLeaderboard = useMemo(() => {
+    if (!state) return [];
+    const totals = new Map(state.players.map((player) => [player.id, {
+      player,
+      kingWins: player.kingWins ?? (player.id === state.kingId ? state.kingVictories || 1 :
+        player.id === state.longestKingId ? state.longestKingVictories || 1 : 0),
+      pointDifferential: 0,
+    }]));
+    for (const match of state.matches) {
+      if (match.status !== "completed" || typeof match.scoreA !== "number" || typeof match.scoreB !== "number") continue;
+      const differential = match.scoreA - match.scoreB;
+      for (const id of match.teams[0]) {
+        const row = totals.get(id);
+        if (row) row.pointDifferential += differential;
+      }
+      for (const id of match.teams[1]) {
+        const row = totals.get(id);
+        if (row) row.pointDifferential -= differential;
+      }
+    }
+    const sorted = [...totals.values()].sort((a, b) =>
+      b.kingWins - a.kingWins || b.pointDifferential - a.pointDifferential ||
+      a.player.name.localeCompare(b.player.name, undefined, { sensitivity: "base" }));
+    let previous: { kingWins: number; pointDifferential: number } | undefined;
+    let rank = 0;
+    return sorted.map((row, index) => {
+      if (!previous || row.kingWins !== previous.kingWins || row.pointDifferential !== previous.pointDifferential) rank = index + 1;
+      previous = row;
+      return { ...row, rank };
+    });
+  }, [state]);
   const queuePlayers = (state?.queue || []).map((id) => playerById.get(id)).filter((player): player is NonNullable<typeof player> => !!player);
   const currentMatches = useMemo(() => {
     if (!state?.currentRound) return [];
@@ -244,18 +276,36 @@ export default function CompetitivePage() {
     {isOrganizer && state.phase === "waiting" && <section className="competitive-mode-setting">
       <label><input type="checkbox" checked={state.oneTrueKing === true} disabled={busy} onChange={(event) => void mutate({ type: "setOneTrueKing", enabled: event.target.checked })}/><span><strong>One True King</strong><small>Individual crown and victory count. Turn off to use the original team-based format.</small></span></label>
     </section>}
-    {state.oneTrueKing === true && (state.kingId || state.longestKingId) && <div className="competitive-king-summary">
-      {state.kingId && <section className="competitive-king-card current" aria-label="Current King">
+    {state.oneTrueKing === true && <div className="competitive-king-summary">
+      <section className="competitive-king-card reign-record" aria-label="Longest reign">
         <div className="competitive-king-card-crown"><Crown size={18}/></div>
-        <div className="competitive-king-card-avatar">{playerAvatar(state.kingId)}</div>
-        <div className="competitive-king-card-info"><span className="competitive-king-card-eyebrow">CURRENT KING</span><strong>{playerById.get(state.kingId)?.name || "Current King"}</strong><small>Holding the crown now</small></div>
-        <div className="competitive-king-card-record"><strong>{state.kingVictories || 1}</strong><span>WINS IN REIGN</span></div>
-      </section>}
-      {state.longestKingId && <section className={"competitive-king-card reign-record" + (state.phase === "ended" ? " session-winner" : "")} aria-label={state.phase === "ended" ? "Session winner" : "Longest reign"}>
-        <div className="competitive-king-card-crown"><Crown size={18}/></div>
-        <div className="competitive-king-card-avatar">{playerAvatar(state.longestKingId)}</div>
-        <div className="competitive-king-card-info"><span className="competitive-king-card-eyebrow">{state.phase === "ended" ? "SESSION WINNER" : "LONGEST REIGN"}</span><strong>{playerById.get(state.longestKingId)?.name || "Session leader"}</strong><small>{state.phase === "ended" ? "Longest reign of the session" : "Leading the session record"}</small></div>
-        <div className="competitive-king-card-record"><strong>{state.longestKingVictories || 1}</strong><span>WINS IN REIGN</span></div>
+        {state.longestKingId && <div className="competitive-king-card-avatar">{playerAvatar(state.longestKingId)}</div>}
+        <div className="competitive-king-card-info">
+          <span className="competitive-king-card-eyebrow">{state.phase === "ended" && state.longestKingId ? "SESSION RECORD" : "LONGEST REIGN"}</span>
+          <strong>{state.longestKingId ? playerById.get(state.longestKingId)?.name || "Session leader" : "No reign recorded yet"}</strong>
+          <small>{state.longestKingId ? "Most consecutive wins as King" : "The first crowned King will set the session record."}</small>
+        </div>
+        {state.longestKingId && <div className="competitive-king-card-record"><strong>{state.longestKingVictories || 1}</strong><span>WINS IN REIGN</span></div>}
+        <button type="button" className="competitive-rankings-toggle" aria-expanded={showRankings} onClick={() => setShowRankings((open) => !open)}>
+          {showRankings ? "Hide rankings" : "View rankings"} <ChevronDown size={15} aria-hidden="true"/>
+        </button>
+      </section>
+      {showRankings && <section className="competitive-rankings-panel" aria-label="Session leaderboard">
+        <div className="competitive-rankings-heading"><div><span>SESSION STANDINGS</span><small>King Wins rank first. Point Differential breaks ties.</small></div><span>{sessionLeaderboard.length} PLAYERS</span></div>
+        <div className="competitive-rankings-table-wrap">
+          <table className="competitive-rankings-table">
+            <thead><tr><th scope="col">#</th><th scope="col">Player</th><th scope="col">King W</th><th scope="col">PD</th></tr></thead>
+            <tbody>
+              {sessionLeaderboard.map((row) => <tr key={row.player.id} className={row.player.id === state.kingId ? "current-king-row" : ""}>
+                <td>{row.rank}</td>
+                <td><span className="competitive-rankings-player">{row.player.photo ? <img src={row.player.photo} alt=""/> : <span>{initials(row.player.name)}</span>}<strong>{row.player.name}</strong></span></td>
+                <td>{row.kingWins}</td>
+                <td className={row.pointDifferential > 0 ? "positive" : row.pointDifferential < 0 ? "negative" : ""}>{row.pointDifferential > 0 ? "+" : ""}{row.pointDifferential}</td>
+              </tr>)}
+              {!sessionLeaderboard.length && <tr><td colSpan={4} className="competitive-rankings-empty">No players checked in yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </section>}
     </div>}
     {error && <div className="competitive-alert" role="alert">{error}</div>}
