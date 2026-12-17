@@ -282,9 +282,14 @@ export function globalLeaderboards(
           if (!row) return;
           if (teamIndex === winner) row.wins++;
           else row.losses++;
+        }));
+      }
+      if (uniqueGame) {
+        ids.forEach((team, teamIndex) => team.forEach(memberId => {
+          if (!memberId) return;
           streakGames.push({
             memberId,
-            won: teamIndex === winner,
+            won: winner !== undefined && teamIndex === winner,
             endedAt: game.endedAt,
             sessionKey: session.sessionKey,
             sessionTitle: session.title?.trim() || new Date(session.completedAt).toLocaleDateString(),
