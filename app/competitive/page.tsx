@@ -216,6 +216,31 @@ export default function CompetitivePage() {
     <section className="competitive-intro"><div><h1>King of the Court</h1></div>
       {isOrganizer && <div className="competitive-intro-actions"><button className="competitive-button secondary" onClick={() => { setShareNotice(""); setModal("share"); }}><QrCode size={16}/>Share player view</button><button className="competitive-button" onClick={() => void openCheckin()} disabled={busy}><UserPlus size={16}/>Check in players</button>{state.oneTrueKing !== true && <button className="competitive-button secondary" onClick={() => { setError(""); setFirstLink(""); setSecondLink(""); setModal("link"); }} disabled={busy}><Users size={16}/>Link players</button>}</div>}
     </section>
+    {playerView && <section className="competitive-format-guide" aria-label="How King of the Court works">
+      <div className="competitive-format-heading">
+        <div><span className="competitive-format-eyebrow">QUICK PLAYER GUIDE</span><h2>How this format works</h2></div>
+        <span className="competitive-format-mode">{state.oneTrueKing === true ? "ONE TRUE KING" : "TEAM DEFENSE"}</span>
+      </div>
+      <p className="competitive-format-lead">{state.oneTrueKing === true
+        ? "Two courts run at once. Win on the Championship Court to stay in the title race; win on the Challenge Court to earn a shot at it. The crown is individual, even though every game is doubles."
+        : "Two courts run at once. The Championship pair defends its place; the Challenge pair that wins earns the next shot. The goal is to keep your team on the Championship Court."}</p>
+      {state.oneTrueKing === true ? <div className="competitive-format-grid">
+        <article className="competitive-format-step"><b>01 · OPENING ROUND</b><p>Eight players start: four on Championship Court and four on Challenge Court. The other players wait in the queue.</p></article>
+        <article className="competitive-format-step"><b>02 · EARN YOUR WAY UP</b><p>The first Challenge Court winners are held as the next challengers. Challenge losers go back to the queue. Championship losers also return to the queue. Championship winners stay in the title race.</p></article>
+        <article className="competitive-format-step"><b>03 · FIND THE CO-KINGS</b><p>The two pairs that won those opening matches are mixed across the Championship Court. The winning team becomes the two co-Kings. Meanwhile, the Challenge Court keeps producing the next pair of challengers.</p></article>
+        <article className="competitive-format-step"><b>04 · CROWN THE KING</b><p>The co-Kings are split onto opposite teams and face the promoted challengers. Whichever side wins crowns the co-King on that side as the King. The other co-King is out of the title spot.</p></article>
+        <article className="competitive-format-step"><b>05 · DEFEND THE CROWN</b><p>From then on, the King and the partner from the coronation are split across opposing teams, alongside the next challengers. If the King’s team wins, the King keeps the crown and gets a new partner. If the former partner’s team wins, that player takes the crown. The Challenge Court supplies the next challengers.</p></article>
+        <article className="competitive-format-step"><b>THE IMPORTANT BIT</b><p>Challenge Court winners are promoted; losers rejoin the queue. The first set of Challenge winners for a round is the set that advances. A later Challenge game can keep running, but its players return to the queue rather than replacing those challengers.</p></article>
+      </div> : <div className="competitive-format-grid">
+        <article className="competitive-format-step"><b>01 · OPENING ROUND</b><p>Eight players start: four on Championship Court and four on Challenge Court. Linked partners stay together when they are drawn into the same group.</p></article>
+        <article className="competitive-format-step"><b>02 · CHALLENGE COURT</b><p>The first Challenge Court winners are held as the next challengers. The losing pair returns to the queue. A fresh group may play on Challenge Court while Championship Court finishes.</p></article>
+        <article className="competitive-format-step"><b>03 · CHAMPIONSHIP COURT</b><p>The Championship winners defend their spot. When that match ends, the winning pair stays and faces the held Challenge winners. The Championship losers return to the queue.</p></article>
+        <article className="competitive-format-step"><b>04 · KEEP THE COURT</b><p>Win on Championship Court and your pair keeps defending. Lose and your pair goes back to the queue. The next held Challenge winners get their shot. This cycle repeats while players are available.</p></article>
+        <article className="competitive-format-step"><b>THE IMPORTANT BIT</b><p>The first Challenge Court winners are the challengers for that round. A later Challenge game may run to keep players moving, but its result does not replace the held pair.</p></article>
+        <article className="competitive-format-step"><b>WHAT THE LABELS MEAN</b><p>“Championship Court” is the title/defending court. “Challenge Court” is where the next challengers are decided. “Ready to challenge” means the winning pair is waiting for Championship Court to finish.</p></article>
+      </div>}
+      <div className="competitive-format-footer"><strong>In short:</strong> Championship Court decides who holds the top spot. Challenge Court decides who gets the next shot. Check the court labels and queue after every result.</div>
+    </section>}
     {isOrganizer && state.phase === "waiting" && <section className="competitive-mode-setting">
       <label><input type="checkbox" checked={state.oneTrueKing === true} disabled={busy} onChange={(event) => void mutate({ type: "setOneTrueKing", enabled: event.target.checked })}/><span><strong>One True King</strong><small>Individual crown and victory count. Turn off to use the original team-based format.</small></span></label>
     </section>}
