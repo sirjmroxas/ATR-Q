@@ -154,7 +154,6 @@ export function globalLeaderboards(
     memberId: string;
     won: boolean;
     endedAt: number;
-    sessionKey: string;
     sessionTitle: string;
     sessionCompletedAt: number;
     gameOrder: number;
@@ -291,7 +290,6 @@ export function globalLeaderboards(
             memberId,
             won: winner !== undefined && teamIndex === winner,
             endedAt: game.endedAt,
-            sessionKey: session.sessionKey,
             sessionTitle: session.title?.trim() || new Date(session.completedAt).toLocaleDateString(),
             sessionCompletedAt: session.completedAt,
             gameOrder: gameIndex,
