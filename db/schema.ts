@@ -109,6 +109,6 @@ export const leaderboardEntries = sqliteTable('leaderboard_entries', {
   statsData: text('stats_data').notNull(),
   updatedAt: integer('updated_at').notNull(),
 }, table => [
-  uniqueIndex('leaderboard_entries_scope_subject_unique').on(table.scopeType, table.seasonId, table.leaderboardType, table.subjectKey),
+  uniqueIndex('leaderboard_entries_scope_subject_unique').on(table.scopeType, sql`COALESCE(${table.seasonId}, '')`, table.leaderboardType, table.subjectKey),
   index('leaderboard_entries_scope_type_idx').on(table.scopeType, table.seasonId, table.leaderboardType, table.rank),
 ]);
