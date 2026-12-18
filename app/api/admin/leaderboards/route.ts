@@ -81,11 +81,10 @@ async function readSnapshots(db: D1Database) {
       continue;
     }
 
-    const sourceVersionFor = (identitySessionId: string) => {
+    const sourceVersionFor = async (identitySessionId: string, facts: unknown) => {
       const mappingSignature = Object.entries(mappings[identitySessionId] ?? {})
-        .sort(([first], [second]) => first.localeCompare(second))
-        .map(([guestId, memberId]) => guestId + '=' + memberId).join('|');
-      return `${row.revision}:${mappingSignature}`;
+        .sort(([first], [second]) => first.localeCompare(second));
+      return digest(JSON.stringify({ facts, mappingSignature }));
     };
 
     for (const archive of state.globalArchives ?? []) {
@@ -96,18 +95,27 @@ async function readSnapshots(db: D1Database) {
         sessionKey: archive.sessionKey,
         sessionId,
         sourceSessionId: row.id,
-        sourceVersion: sourceVersionFor(sessionId),
+        sourceVersion: await sourceVersionFor(sessionId, archive),
         completedAt: archive.completedAt,
         history: archive.history,
       });
     }
 
     if (typeof state.endedAt === 'number' && Number.isFinite(state.endedAt)) {
+      const createdAt = state.createdAt || row.created_at;
+      const facts = {
+        id: row.id,
+        title: state.title,
+        createdAt,
+        endedAt: state.endedAt,
+        players: state.players,
+        history: state.history ?? [],
+      };
       snapshots.push({
-        sessionKey: row.id + ':' + (state.createdAt || row.created_at),
+        sessionKey: row.id + ':' + createdAt,
         sessionId: row.id,
         sourceSessionId: row.id,
-        sourceVersion: sourceVersionFor(row.id),
+        sourceVersion: await sourceVersionFor(row.id, facts),
         completedAt: state.endedAt,
         title: state.title,
         players: state.players,
