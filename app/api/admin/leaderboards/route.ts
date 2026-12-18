@@ -106,8 +106,8 @@ export async function GET(request: Request) {
 
     const [snapshotData, seasons] = await Promise.all([
       readSnapshots(env.DB),
-      env.DB.prepare('SELECT id,name,starts_at,ends_at,status FROM leaderboard_seasons ORDER BY starts_at DESC')
-        .all<{ id: string; name: string; starts_at: number; ends_at: number | null; status: string }>(),
+      env.DB.prepare("SELECT id,name,starts_at,ends_at,CASE WHEN ends_at IS NOT NULL AND ends_at<? THEN 'completed' WHEN starts_at<=? THEN 'active' ELSE 'upcoming' END AS status FROM leaderboard_seasons ORDER BY starts_at DESC")
+        .bind(Date.now(), Date.now()).all<{ id: string; name: string; starts_at: number; ends_at: number | null; status: string }>(),
     ]);
 
     const activeKeys = new Set(snapshotData.snapshots.map(snapshot => snapshot.sessionKey));
@@ -181,9 +181,11 @@ export async function POST(request: Request) {
       const name = String(body.name || '').trim().slice(0, 80);
       if (!name || !Number.isFinite(body.startsAt)) return json({ error: 'Enter a season name and start date.' }, 400);
       const id = crypto.randomUUID();
+      const now = Date.now();
+      const status = body.endsAt && body.endsAt < now ? 'completed' : body.startsAt <= now ? 'active' : 'upcoming';
       await db.prepare('INSERT INTO leaderboard_seasons (id,name,starts_at,ends_at,status,created_at) VALUES (?,?,?,?,?,?)')
-        .bind(id, name, body.startsAt, body.endsAt ?? null, 'upcoming', Date.now()).run();
-      return json({ ok: true, season: { id, name, starts_at: body.startsAt, ends_at: body.endsAt ?? null, status: 'upcoming' } });
+        .bind(id, name, body.startsAt, body.endsAt ?? null, status, now).run();
+      return json({ ok: true, season: { id, name, starts_at: body.startsAt, ends_at: body.endsAt ?? null, status } });
     }
 
     if (body.action === 'assignSeason') {
