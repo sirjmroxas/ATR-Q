@@ -60,14 +60,21 @@ export function createStoredContribution(
   }));
 
   const history: GameFact[] = snapshot.history
-    .filter(game => game.reason === 'Game completed' || /^\d+-minute cap$/.test(game.reason))
+    .filter(game =>
+      (game.reason === 'Game completed' || /^\\d+-minute cap$/.test(game.reason)) &&
+      Array.isArray(game.teams) && game.teams.length === 2 &&
+      game.teams.every(team => Array.isArray(team) && team.length === 2) &&
+      Array.isArray(game.memberIds) && game.memberIds.length === 2 &&
+      game.memberIds.every(team => Array.isArray(team) && team.length === 2) &&
+      Array.isArray(game.names)
+    )
     .map(game => ({
       id: game.id,
       teams: game.teams,
       names: game.names,
-      memberIds: (game.memberIds ?? game.teams.map(() => [])).map((team, teamIndex) =>
-        game.teams[teamIndex].map((playerId, playerIndex) =>
-          team[playerIndex]?.trim() || identityMappings[playerId] || ''
+      memberIds: game.memberIds!.map((team, teamIndex) =>
+        team.map((memberId, playerIndex) =>
+          memberId?.trim() || identityMappings[game.teams[teamIndex][playerIndex]] || ''
         )
       ),
       endedAt: game.endedAt,
