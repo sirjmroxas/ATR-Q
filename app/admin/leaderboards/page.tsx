@@ -101,7 +101,9 @@ export default function LeaderboardManagementPage() {
       const result = await post({
         action: rebuild ? 'rebuild' : 'process',
         sessionKeys: selected,
-        seasonAssignments: assignments,
+        seasonAssignments: Object.fromEntries(
+          Object.entries(assignments).map(([sessionKey, seasonId]) => [sessionKey, seasonId || null]),
+        ),
       });
       const failures = result.failures || [];
       setNotice(`${result.processed || 0} sessions processed, ${result.removed || 0} removed contributions cleared. ${result.entries || 0} leaderboard entries published across ${result.scopes || 0} scopes.${failures.length ? ` ${failures.length} failed and remain available for retry.` : ''}`);
