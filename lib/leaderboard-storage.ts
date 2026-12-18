@@ -18,6 +18,28 @@ export type StoredLeaderboardContribution = {
   history: GameFact[];
 };
 
+export type ContributionUpdate = {
+  sessionKey: string;
+  sourceSessionId: string;
+  seasonId: string | null;
+  completedAt: number;
+  contributionData: StoredLeaderboardContribution;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type ProcessingUpdate = {
+  sessionKey: string;
+  sourceSessionId: string;
+  sourceVersion: string;
+  seasonId: string | null;
+  status: 'processed' | 'failed' | 'removed';
+  processedAt: number | null;
+  processedBy: string | null;
+  error: string | null;
+  updatedAt: number;
+};
+
 export type LeaderboardEntryRow = {
   id: string;
   scope_type: 'all_time' | 'season';
@@ -28,16 +50,6 @@ export type LeaderboardEntryRow = {
   stats_data: string;
   updated_at: number;
 };
-
-function sessionKeyParts(sessionKey: string, fallbackId: string, completedAt: number) {
-  const separator = sessionKey.lastIndexOf(':');
-  if (separator < 1) return { id: fallbackId, createdAt: completedAt };
-  const createdAt = Number(sessionKey.slice(separator + 1));
-  return {
-    id: sessionKey.slice(0, separator) || fallbackId,
-    createdAt: Number.isFinite(createdAt) ? createdAt : completedAt,
-  };
-}
 
 export function createStoredContribution(
   snapshot: {
@@ -61,7 +73,7 @@ export function createStoredContribution(
 
   const history: GameFact[] = snapshot.history
     .filter(game =>
-      (game.reason === 'Game completed' || /^\\d+-minute cap$/.test(game.reason)) &&
+      (game.reason === 'Game completed' || /^\d+-minute cap$/.test(game.reason)) &&
       Array.isArray(game.teams) && game.teams.length === 2 &&
       game.teams.every(team => Array.isArray(team) && team.length === 2) &&
       Array.isArray(game.memberIds) && game.memberIds.length === 2 &&
@@ -85,7 +97,7 @@ export function createStoredContribution(
 
   return {
     identitySessionId: snapshot.sessionId,
-    createdAt: sessionKeyParts(snapshot.sessionKey, snapshot.sessionId, snapshot.completedAt).createdAt,
+    createdAt: Number(snapshot.sessionKey.slice(snapshot.sessionKey.lastIndexOf(':') + 1)) || snapshot.completedAt,
     completedAt: snapshot.completedAt,
     title: snapshot.title,
     players,
@@ -133,20 +145,57 @@ function entriesForBoards(
   return rows;
 }
 
-export async function publishLeaderboardProjections(db: D1Database) {
+/**
+ * Rebuild the small read model from the already-processed session contributions.
+ * Contribution writes, processing-ledger writes, and projection replacement are
+ * committed together so a failed publish cannot mark source sessions processed.
+ */
+export async function publishLeaderboardProjections(
+  db: D1Database,
+  options: {
+    upserts?: ContributionUpdate[];
+    removals?: string[];
+    processing?: ProcessingUpdate[];
+  } = {},
+) {
   const [contributionRows, memberRows] = await Promise.all([
-    db.prepare('SELECT season_id, contribution_data FROM session_leaderboard_contributions ORDER BY completed_at, session_key')
-      .all<{ season_id: string | null; contribution_data: string }>(),
+    db.prepare('SELECT session_key,source_session_id,season_id,completed_at,contribution_data,created_at,updated_at FROM session_leaderboard_contributions ORDER BY completed_at,session_key')
+      .all<{
+        session_key: string;
+        source_session_id: string;
+        season_id: string | null;
+        completed_at: number;
+        contribution_data: string;
+        created_at: number;
+        updated_at: number;
+      }>(),
     db.prepare('SELECT id, COALESCE(display_name,name) AS name FROM members')
       .all<{ id: string; name: string }>(),
   ]);
 
-  const currentNames = Object.fromEntries(memberRows.results.map(row => [row.id, row.name]));
-  const allContributions = contributionRows.results.map(row => ({
+  const contributions = new Map(contributionRows.results.map(row => [row.session_key, {
+    sessionKey: row.session_key,
     seasonId: row.season_id,
+    completedAt: row.completed_at,
     payload: JSON.parse(row.contribution_data) as StoredLeaderboardContribution,
-  }));
-  const scopes: { scopeType: 'all_time' | 'season'; seasonId: string | null; contributions: typeof allContributions }[] = [
+  }]));
+  for (const key of options.removals ?? []) contributions.delete(key);
+  for (const update of options.upserts ?? []) {
+    contributions.set(update.sessionKey, {
+      sessionKey: update.sessionKey,
+      seasonId: update.seasonId,
+      completedAt: update.completedAt,
+      payload: update.contributionData,
+    });
+  }
+
+  const currentNames = Object.fromEntries(memberRows.results.map(row => [row.id, row.name]));
+  const allContributions = [...contributions.values()];
+  const scopes: {
+    scopeType: 'all_time' | 'season';
+    seasonId: string | null;
+    contributions: typeof allContributions;
+  }[] = [
     { scopeType: 'all_time', seasonId: null, contributions: allContributions },
   ];
 
@@ -167,37 +216,98 @@ export async function publishLeaderboardProjections(db: D1Database) {
     entriesForBoards(boardsByScope[index], scope.scopeType, scope.seasonId, updatedAt)
   );
 
-  const statements = [db.prepare('DELETE FROM leaderboard_entries')];
+  const statements = [];
+  for (const update of options.upserts ?? []) {
+    statements.push(db.prepare(`INSERT INTO session_leaderboard_contributions
+      (session_key,source_session_id,season_id,completed_at,contribution_data,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?)
+      ON CONFLICT(session_key) DO UPDATE SET
+        source_session_id=excluded.source_session_id,
+        season_id=excluded.season_id,
+        completed_at=excluded.completed_at,
+        contribution_data=excluded.contribution_data,
+        updated_at=excluded.updated_at`)
+      .bind(
+        update.sessionKey,
+        update.sourceSessionId,
+        update.seasonId,
+        update.completedAt,
+        JSON.stringify(update.contributionData),
+        update.createdAt,
+        update.updatedAt,
+      ));
+  }
+  for (const key of options.removals ?? []) {
+    statements.push(db.prepare('DELETE FROM session_leaderboard_contributions WHERE session_key=?').bind(key));
+  }
+
+  statements.push(db.prepare('DELETE FROM leaderboard_entries'));
   for (const row of entries) {
     statements.push(db.prepare(
       'INSERT INTO leaderboard_entries (id,scope_type,season_id,leaderboard_type,subject_key,rank,stats_data,updated_at) VALUES (?,?,?,?,?,?,?,?)'
     ).bind(row.id, row.scope_type, row.season_id, row.leaderboard_type, row.subject_key, row.rank, row.stats_data, row.updated_at));
   }
-  await db.batch(statements);
 
   const allTimeTrivia = boardsByScope[0]?.trivia ?? [];
-  await db.prepare(
+  statements.push(db.prepare(
     'INSERT INTO trivia_snapshots (id,payload,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at'
-  ).bind('club', JSON.stringify(allTimeTrivia), updatedAt).run();
+  ).bind('club', JSON.stringify(allTimeTrivia), updatedAt));
 
+  for (const update of options.processing ?? []) {
+    statements.push(db.prepare(`INSERT INTO leaderboard_processing
+      (session_key,source_session_id,source_version,season_id,status,processed_at,processed_by,error,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(session_key) DO UPDATE SET
+        source_session_id=excluded.source_session_id,
+        source_version=excluded.source_version,
+        season_id=excluded.season_id,
+        status=excluded.status,
+        processed_at=excluded.processed_at,
+        processed_by=excluded.processed_by,
+        error=excluded.error,
+        updated_at=excluded.updated_at`)
+      .bind(
+        update.sessionKey,
+        update.sourceSessionId,
+        update.sourceVersion,
+        update.seasonId,
+        update.status,
+        update.processedAt,
+        update.processedBy,
+        update.error,
+        update.updatedAt,
+      ));
+  }
+
+  await db.batch(statements);
   return { entries: entries.length, scopes: scopes.length, updatedAt };
 }
 
 export async function readLeaderboardEntries(db: D1Database, seasonId: string | null = null) {
-  const rows = await db.prepare(
-    "SELECT leaderboard_type,stats_data FROM leaderboard_entries WHERE scope_type=? AND season_id IS ? ORDER BY rank IS NULL, rank, subject_key"
-  ).bind(seasonId ? 'season' : 'all_time', seasonId).all<{ leaderboard_type: string; stats_data: string }>();
+  const [rows, members] = await Promise.all([
+    db.prepare(
+      "SELECT leaderboard_type,stats_data FROM leaderboard_entries WHERE scope_type=? AND season_id IS ? ORDER BY rank IS NULL, rank, subject_key"
+    ).bind(seasonId ? 'season' : 'all_time', seasonId).all<{ leaderboard_type: string; stats_data: string }>(),
+    db.prepare('SELECT id,COALESCE(display_name,name) AS name,photo FROM members')
+      .all<{ id: string; name: string; photo: string | null }>(),
+  ]);
+
   const grouped: Record<string, unknown[]> = {};
   for (const row of rows.results) {
     (grouped[row.leaderboard_type] ??= []).push(JSON.parse(row.stats_data));
   }
-  const [members,] = await Promise.all([
-    db.prepare('SELECT id,photo FROM members').all<{ id: string; photo: string | null }>(),
-  ]);
-  const photos = Object.fromEntries(members.results.map(row => [row.id, row.photo]));
-  const withPhoto = <T extends { memberId: string }>(items: unknown[]) =>
-    (items as T[]).map(row => ({ ...row, photo: photos[row.memberId] ?? null }));
-  const duos = (grouped.dynamicDuos ?? []) as Array<{ memberIds: [string, string] }>;
+  const memberById = new Map(members.results.map(row => [row.id, row]));
+  const withPhoto = <T extends { memberId: string; name: string }>(items: unknown[]) =>
+    (items as T[]).map(row => ({
+      ...row,
+      name: memberById.get(row.memberId)?.name || row.name,
+      photo: memberById.get(row.memberId)?.photo ?? null,
+    }));
+  const duos = (grouped.dynamicDuos ?? []) as Array<{
+    memberIds: [string, string];
+    names: [string, string];
+  }>;
+
   return {
     classic: withPhoto(grouped.classic ?? []),
     winPercentage: withPhoto(grouped.winPercentage ?? []),
@@ -205,7 +315,8 @@ export async function readLeaderboardEntries(db: D1Database, seasonId: string | 
     mostActiveByGames: withPhoto(grouped.mostActiveByGames ?? []),
     dynamicDuos: duos.map(row => ({
       ...row,
-      photos: [photos[row.memberIds[0]] ?? null, photos[row.memberIds[1]] ?? null] as [string | null, string | null],
+      names: row.memberIds.map((id, index) => memberById.get(id)?.name || row.names[index]) as [string, string],
+      photos: [memberById.get(row.memberIds[0])?.photo ?? null, memberById.get(row.memberIds[1])?.photo ?? null] as [string | null, string | null],
     })),
     trivia: grouped.trivia ?? [],
   };
