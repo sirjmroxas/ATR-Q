@@ -153,11 +153,12 @@ export async function publishLeaderboardProjections(db: D1Database) {
   }
 
   const updatedAt = Date.now();
-  const entries = scopes.flatMap(scope => {
-    const sources = scope.contributions.map(row => contributionSource(row.payload));
-    const boards = globalLeaderboards(sources, currentNames);
-    return entriesForBoards(boards, scope.scopeType, scope.seasonId, updatedAt);
-  });
+  const boardsByScope = scopes.map(scope =>
+    globalLeaderboards(scope.contributions.map(row => contributionSource(row.payload)), currentNames)
+  );
+  const entries = scopes.flatMap((scope, index) =>
+    entriesForBoards(boardsByScope[index], scope.scopeType, scope.seasonId, updatedAt)
+  );
 
   const statements = [db.prepare('DELETE FROM leaderboard_entries')];
   for (const row of entries) {
@@ -167,9 +168,7 @@ export async function publishLeaderboardProjections(db: D1Database) {
   }
   await db.batch(statements);
 
-  const allTimeTrivia = scopes[0]
-    ? globalLeaderboards(scopes[0].contributions.map(row => contributionSource(row.payload)), currentNames).trivia
-    : [];
+  const allTimeTrivia = boardsByScope[0]?.trivia ?? [];
   await db.prepare(
     'INSERT INTO trivia_snapshots (id,payload,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at'
   ).bind('club', JSON.stringify(allTimeTrivia), updatedAt).run();
