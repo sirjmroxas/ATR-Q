@@ -195,7 +195,11 @@ export async function GET(request: Request) {
       totalCount: snapshotData.snapshots.length,
       lastPublishedAt: triviaSnapshot?.updated_at ?? lastPublished?.updated_at ?? null,
     });
-  } catch {
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : '';
+    if (message.includes('no such table')) {
+      return json({ error: 'Leaderboard database migrations have not been applied. Apply the D1 migrations, then refresh this page.' }, 503);
+    }
     return json({ error: 'Unable to load leaderboard management.' }, 503);
   }
 }
@@ -418,6 +422,12 @@ export async function POST(request: Request) {
     });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : 'Unable to process leaderboard updates.';
-    return json({ error: message }, 503);
+    if (message.includes('UNIQUE constraint failed: leaderboard_seasons.name')) {
+      return json({ error: 'A season with that name already exists.' }, 409);
+    }
+    if (message.includes('no such table')) {
+      return json({ error: 'Leaderboard database migrations have not been applied. Apply the D1 migrations, then try again.' }, 503);
+    }
+    return json({ error: 'Unable to process leaderboard updates.' }, 503);
   }
 }
