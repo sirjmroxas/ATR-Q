@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { ArrowLeft, Trophy, RefreshCw, Crown } from 'lucide-react';
 
@@ -15,6 +15,7 @@ type BoardData = {
   mostActiveBySessions: ActivityRow[];
   mostActiveByGames: ActivityRow[];
   dynamicDuos: DuoRow[];
+  publishedAt: number | null;
 };
 
 type Season = { id: string; name: string; starts_at: number; ends_at: number | null; status: string };
@@ -60,7 +61,7 @@ export default function LeaderboardsPage() {
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState(false);
 
-  async function load(selectedSeason = seasonId) {
+  const load = useCallback(async (selectedSeason: string) => {
     setLoading(true);
     setError('');
     try {
@@ -78,9 +79,9 @@ export default function LeaderboardsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { void load(seasonId); }, [seasonId]);
+  useEffect(() => { void load(seasonId); }, [load, seasonId]);
 
   const activity = activitySort === 'sessions' ? data?.mostActiveBySessions ?? [] : data?.mostActiveByGames ?? [];
   const heading = board === 'classic' ? 'Classic · Net Wins' : board === 'winPercentage' ? 'Win%' : board === 'active' ? 'Most Active' : 'Dynamic Duos';
@@ -110,6 +111,7 @@ export default function LeaderboardsPage() {
           <span className="eyebrow">FOR MEMBERS</span>
           <h2><Trophy size={30} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 10 }} />Leaderboards</h2>
           <p style={{ color: 'var(--muted, #64748b)', marginTop: 8 }}>{seasonId ? 'Season rankings · Completed sessions only' : 'All-time club rankings · Completed sessions only'}</p>
+          {data?.publishedAt && <p style={{ color: 'var(--muted, #64748b)', marginTop: 4, fontSize: 12 }}>Last published {new Date(data.publishedAt).toLocaleString()}</p>}
         </div>
 
         <section className="surface" style={{ maxWidth: 900, padding: 'clamp(18px, 4vw, 30px)' }}>
@@ -128,7 +130,7 @@ export default function LeaderboardsPage() {
             <button type="button" style={buttonStyle(board === 'active')} aria-pressed={board === 'active'} onClick={() => toggleBoard('active')}>Most Active</button>
             <button type="button" style={buttonStyle(board === 'duos')} aria-pressed={board === 'duos'} onClick={() => toggleBoard('duos')}>Dynamic Duos</button>
             <span style={{ flex: 1 }} />
-            <button type="button" onClick={() => void load()} disabled={loading} aria-label="Refresh leaderboards" style={{ ...buttonStyle(false), display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+            <button type="button" onClick={() => void load(seasonId)} disabled={loading} aria-label="Refresh leaderboards" style={{ ...buttonStyle(false), display: 'inline-flex', alignItems: 'center', gap: 7 }}>
               <RefreshCw size={14} /> Refresh
             </button>
           </div>
@@ -141,6 +143,7 @@ export default function LeaderboardsPage() {
           {loading ? <Empty title="Loading leaderboards…" detail="Gathering completed club sessions." /> :
             error ? <div role="alert" style={{ padding: 20, color: '#a12626' }}>{error}</div> :
             !data ? <Empty title="No leaderboard data" detail="Try refreshing the page." /> :
+            !data.publishedAt ? <Empty title="Leaderboards have not been published yet" detail="An organizer needs to run the initial historical rebuild from Leaderboard Management." /> :
             board === 'classic' ? (
               data.classic.length ? <div style={{ overflowX: 'auto' }}>
                 <table style={tableStyle}>
