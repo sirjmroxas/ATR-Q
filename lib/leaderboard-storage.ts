@@ -284,12 +284,14 @@ export async function publishLeaderboardProjections(
 }
 
 export async function readLeaderboardEntries(db: D1Database, seasonId: string | null = null) {
-  const [rows, members] = await Promise.all([
+  const [rows, members, triviaSnapshot] = await Promise.all([
     db.prepare(
       "SELECT leaderboard_type,stats_data FROM leaderboard_entries WHERE scope_type=? AND season_id IS ? ORDER BY rank IS NULL, rank, subject_key"
     ).bind(seasonId ? 'season' : 'all_time', seasonId).all<{ leaderboard_type: string; stats_data: string }>(),
     db.prepare('SELECT id,COALESCE(display_name,name) AS name,photo FROM members')
       .all<{ id: string; name: string; photo: string | null }>(),
+    db.prepare("SELECT updated_at FROM trivia_snapshots WHERE id='club'")
+      .first<{ updated_at: number }>(),
   ]);
 
   const grouped: Record<string, unknown[]> = {};
@@ -319,5 +321,6 @@ export async function readLeaderboardEntries(db: D1Database, seasonId: string | 
       photos: [memberById.get(row.memberIds[0])?.photo ?? null, memberById.get(row.memberIds[1])?.photo ?? null] as [string | null, string | null],
     })),
     trivia: grouped.trivia ?? [],
+    publishedAt: triviaSnapshot?.updated_at ?? null,
   };
 }
