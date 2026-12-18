@@ -153,7 +153,7 @@ export async function GET(request: Request) {
     const activeKeys = new Set(snapshotData.snapshots.map(snapshot => snapshot.sessionKey));
     const pending = snapshotData.snapshots.flatMap(snapshot => {
       const processed = snapshotData.ledger.get(snapshot.sessionKey);
-      const isProcessed = processed?.status === 'processed' && processed.source_version === snapshot.sourceVersion;
+      const isProcessed = processed?.status === 'processed' && processed.source_version === snapshot.sourceVersion && snapshotData.contributions.has(snapshot.sessionKey);
       return isProcessed ? [] : [{
         sessionKey: snapshot.sessionKey,
         sourceSessionId: snapshot.sourceSessionId,
@@ -179,7 +179,7 @@ export async function GET(request: Request) {
 
     const processed = snapshotData.snapshots.flatMap(snapshot => {
       const ledger = snapshotData.ledger.get(snapshot.sessionKey);
-      return ledger?.status === 'processed' && ledger.source_version === snapshot.sourceVersion ? [{
+      return ledger?.status === 'processed' && ledger.source_version === snapshot.sourceVersion && snapshotData.contributions.has(snapshot.sessionKey) ? [{
         sessionKey: snapshot.sessionKey,
         title: snapshot.title || 'Archived session · ' + new Date(snapshot.completedAt).toLocaleDateString(),
         completedAt: snapshot.completedAt,
