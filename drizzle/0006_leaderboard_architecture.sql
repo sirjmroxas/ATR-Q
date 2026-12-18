@@ -55,3 +55,6 @@ CREATE TABLE `leaderboard_entries` (
 CREATE UNIQUE INDEX `leaderboard_entries_scope_subject_unique` ON `leaderboard_entries` (`scope_type`, COALESCE(`season_id`, ''), `leaderboard_type`, `subject_key`);
 --> statement-breakpoint
 CREATE INDEX `leaderboard_entries_scope_type_idx` ON `leaderboard_entries` (`scope_type`, `season_id`, `leaderboard_type`, `rank`);
+
+--> statement-breakpoint
+DELETE FROM `trivia_snapshots` WHERE `id` = 'club';
