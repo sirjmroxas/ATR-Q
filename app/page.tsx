@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from 'react';
-import {Sun,Moon,Activity,Check,CheckCircle2,Clock3,Copy,Grid2X2,History,LayoutDashboard,LockKeyhole,Maximize2,Minimize2,Pause,Play,Plus,QrCode,RefreshCw,Search,Settings2,ShieldCheck,Shuffle,Sparkles,Users,Volume2,VolumeX,X,LogOut,Monitor,ExternalLink,Upload,AlertTriangle,Radio,Info,RotateCcw,Download} from 'lucide-react';
+import {Sun,Moon,Activity,Check,CheckCircle2,Clock3,Copy,Grid2X2,History,LayoutDashboard,LockKeyhole,Maximize2,Minimize2,Pause,Play,Plus,QrCode,RefreshCw,Search,Settings2,ShieldCheck,Shuffle,Sparkles,Trophy,Users,Volume2,VolumeX,X,LogOut,Monitor,ExternalLink,Upload,AlertTriangle,Radio,Info,RotateCcw,Download} from 'lucide-react';
 import {migrateDemoNames,manualPlans,activePlayers,applyAction,CAP,CAP_MINUTES,CAP_PLAYER_THRESHOLD,demoSession,effectiveFast,elapsed,fastRules,hardCapEnabled,pairKey,openCourtForNext,upcomingPlans,upcomingReasons,waitingForLineup,usesSharedNext,remaining,uniqueMet,waiting,type Action,type Court,type Player,type Session} from '../lib/engine';
 import {DEFAULT_SLOGAN, QUEUE_MODES, clubNames, isAtrMode, sessionResults} from '../lib/queue-modes';
 import {MatchingSettings} from '../components/matching-settings';
