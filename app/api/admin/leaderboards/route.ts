@@ -315,7 +315,6 @@ export async function POST(request: Request) {
             error: null,
             updatedAt: now,
           });
-          processed++;
         } else {
           failures.push({ sessionKey, error: 'The source session is no longer available.' });
         }
