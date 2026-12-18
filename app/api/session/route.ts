@@ -43,7 +43,7 @@ function addLeaderboardPhotos<T extends { classic: Array<{memberId:string}>; win
 }
 
 async function readIdentityMappings(db:D1Database):Promise<Record<string,Record<string,string>>>{
- const rows=await db.prepare("SELECT session_id,guest_player_id,member_id FROM player_identity_mappings WHERE undone_at IS NULL AND session_id IN (SELECT id FROM sessions WHERE deleted_at IS NULL AND (json_extract(payload,'$.endedAt') IS NOT NULL OR COALESCE(json_array_length(json_extract(payload,'$.globalArchives')),0)>0))").all<{session_id:string;guest_player_id:string;member_id:string}>();
+ const rows=await db.prepare("SELECT session_id,guest_player_id,member_id FROM player_identity_mappings WHERE undone_at IS NULL AND session_id IN (SELECT id FROM sessions WHERE deleted_at IS NULL AND COALESCE(json_extract(payload,'$.sessionType'),'socialMix')!='competitive' AND (json_extract(payload,'$.endedAt') IS NOT NULL OR COALESCE(json_array_length(json_extract(payload,'$.globalArchives')),0)>0))").all<{session_id:string;guest_player_id:string;member_id:string}>();
  const mappings:Record<string,Record<string,string>>={};
  for(const row of rows.results)(mappings[row.session_id]??={})[row.guest_player_id]=row.member_id;
  return mappings;
@@ -51,7 +51,7 @@ async function readIdentityMappings(db:D1Database):Promise<Record<string,Record<
 async function readInstanceLeaderboards(db:D1Database){
  // All-time leaderboards only use completed sessions and archived completed sessions.
  // Excluding active sessions in SQL avoids transferring and parsing their growing live payloads.
- const group=await db.prepare("SELECT id,payload FROM sessions WHERE deleted_at IS NULL AND (json_extract(payload,'$.endedAt') IS NOT NULL OR COALESCE(json_array_length(json_extract(payload,'$.globalArchives')),0)>0)").all<{id:string;payload:string}>();
+ const group=await db.prepare("SELECT id,payload FROM sessions WHERE deleted_at IS NULL AND COALESCE(json_extract(payload,'$.sessionType'),'socialMix')!='competitive' AND (json_extract(payload,'$.endedAt') IS NOT NULL OR COALESCE(json_array_length(json_extract(payload,'$.globalArchives')),0)>0)").all<{id:string;payload:string}>();
  const sources=group.results.flatMap(item=>{
   const state=JSON.parse(item.payload) as Session & {sessionType?:string};
   return state.sessionType==='competitive'?[]:[{id:item.id,...state}];
