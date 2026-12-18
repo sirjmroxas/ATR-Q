@@ -8,7 +8,8 @@
     {
       "binding": "DB",
       "database_name": "atr-q-dev-db",
-      "database_id": "9623b5f3-f9ef-4f18-b221-a98d33aa7107"
+      "database_id": "9623b5f3-f9ef-4f18-b221-a98d33aa7107",
+      "migrations_dir": "drizzle"
     }
   ],
   "observability": {
