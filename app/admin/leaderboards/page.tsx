@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { ArrowLeft, CalendarDays, RefreshCw, UploadCloud } from 'lucide-react';
 
 type PendingSession = {
@@ -125,7 +125,7 @@ export default function LeaderboardManagementPage() {
     }
   }
 
-  async function createSeason(event: React.FormEvent<HTMLFormElement>) {
+  async function createSeason(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     setNotice('');
