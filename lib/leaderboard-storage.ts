@@ -217,35 +217,55 @@ export async function publishLeaderboardProjections(
   );
 
   const statements = [];
-  for (const update of options.upserts ?? []) {
+  const updateChunks = options.upserts ?? [];
+  for (let offset = 0; offset < updateChunks.length; offset += 40) {
+    const chunk = updateChunks.slice(offset, offset + 40);
+    const values = chunk.map(() => '(?,?,?,?,?,?,?)').join(',');
+    const bindings = chunk.flatMap(update => [
+      update.sessionKey,
+      update.sourceSessionId,
+      update.seasonId,
+      update.completedAt,
+      JSON.stringify(update.contributionData),
+      update.createdAt,
+      update.updatedAt,
+    ]);
     statements.push(db.prepare(`INSERT INTO session_leaderboard_contributions
       (session_key,source_session_id,season_id,completed_at,contribution_data,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?)
+      VALUES ${values}
       ON CONFLICT(session_key) DO UPDATE SET
         source_session_id=excluded.source_session_id,
         season_id=excluded.season_id,
         completed_at=excluded.completed_at,
         contribution_data=excluded.contribution_data,
-        updated_at=excluded.updated_at`)
-      .bind(
-        update.sessionKey,
-        update.sourceSessionId,
-        update.seasonId,
-        update.completedAt,
-        JSON.stringify(update.contributionData),
-        update.createdAt,
-        update.updatedAt,
-      ));
+        updated_at=excluded.updated_at`).bind(...bindings));
   }
-  for (const key of options.removals ?? []) {
-    statements.push(db.prepare('DELETE FROM session_leaderboard_contributions WHERE session_key=?').bind(key));
+
+  const removals = [...new Set(options.removals ?? [])];
+  for (let offset = 0; offset < removals.length; offset += 500) {
+    const chunk = removals.slice(offset, offset + 500);
+    statements.push(db.prepare(
+      `DELETE FROM session_leaderboard_contributions WHERE session_key IN (${chunk.map(() => '?').join(',')})`
+    ).bind(...chunk));
   }
 
   statements.push(db.prepare('DELETE FROM leaderboard_entries'));
-  for (const row of entries) {
+  for (let offset = 0; offset < entries.length; offset += 50) {
+    const chunk = entries.slice(offset, offset + 50);
+    const values = chunk.map(() => '(?,?,?,?,?,?,?,?)').join(',');
+    const bindings = chunk.flatMap(row => [
+      row.id,
+      row.scope_type,
+      row.season_id,
+      row.leaderboard_type,
+      row.subject_key,
+      row.rank,
+      row.stats_data,
+      row.updated_at,
+    ]);
     statements.push(db.prepare(
-      'INSERT INTO leaderboard_entries (id,scope_type,season_id,leaderboard_type,subject_key,rank,stats_data,updated_at) VALUES (?,?,?,?,?,?,?,?)'
-    ).bind(row.id, row.scope_type, row.season_id, row.leaderboard_type, row.subject_key, row.rank, row.stats_data, row.updated_at));
+      `INSERT INTO leaderboard_entries (id,scope_type,season_id,leaderboard_type,subject_key,rank,stats_data,updated_at) VALUES ${values}`
+    ).bind(...bindings));
   }
 
   const allTimeTrivia = boardsByScope[0]?.trivia ?? [];
@@ -253,10 +273,24 @@ export async function publishLeaderboardProjections(
     'INSERT INTO trivia_snapshots (id,payload,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at'
   ).bind('club', JSON.stringify(allTimeTrivia), updatedAt));
 
-  for (const update of options.processing ?? []) {
+  const processingUpdates = options.processing ?? [];
+  for (let offset = 0; offset < processingUpdates.length; offset += 40) {
+    const chunk = processingUpdates.slice(offset, offset + 40);
+    const values = chunk.map(() => '(?,?,?,?,?,?,?,?,?)').join(',');
+    const bindings = chunk.flatMap(update => [
+      update.sessionKey,
+      update.sourceSessionId,
+      update.sourceVersion,
+      update.seasonId,
+      update.status,
+      update.processedAt,
+      update.processedBy,
+      update.error,
+      update.updatedAt,
+    ]);
     statements.push(db.prepare(`INSERT INTO leaderboard_processing
       (session_key,source_session_id,source_version,season_id,status,processed_at,processed_by,error,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?)
+      VALUES ${values}
       ON CONFLICT(session_key) DO UPDATE SET
         source_session_id=excluded.source_session_id,
         source_version=excluded.source_version,
@@ -265,18 +299,7 @@ export async function publishLeaderboardProjections(
         processed_at=excluded.processed_at,
         processed_by=excluded.processed_by,
         error=excluded.error,
-        updated_at=excluded.updated_at`)
-      .bind(
-        update.sessionKey,
-        update.sourceSessionId,
-        update.sourceVersion,
-        update.seasonId,
-        update.status,
-        update.processedAt,
-        update.processedBy,
-        update.error,
-        update.updatedAt,
-      ));
+        updated_at=excluded.updated_at`).bind(...bindings));
   }
 
   await db.batch(statements);
