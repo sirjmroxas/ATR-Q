@@ -251,7 +251,7 @@ export async function POST(request: Request) {
       }
       const previous = snapshotData.ledger.get(sessionKey);
       const requestedSeason = body.seasonAssignments?.[sessionKey];
-      const seasonId = requestedSeason !== undefined ? requestedSeason : previous?.season_id ?? null;
+      const seasonId = requestedSeason !== undefined ? requestedSeason : previous?.season_id ?? snapshotData.contributions.get(sessionKey)?.season_id ?? null;
       if (seasonId && !seasonIds.has(seasonId)) {
         failures.push({ sessionKey, error: 'The selected season does not exist.' });
         continue;
