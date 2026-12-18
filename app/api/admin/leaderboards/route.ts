@@ -140,12 +140,14 @@ export async function GET(request: Request) {
     if (!env.DB) return json({ error: 'Leaderboard management is temporarily unavailable.' }, 503);
     if (!await authorize(request, env.DB)) return json({ error: 'Organizer access is required.' }, 401);
 
-    const [snapshotData, seasons, lastPublished] = await Promise.all([
+    const [snapshotData, seasons, lastPublished, triviaSnapshot] = await Promise.all([
       readSnapshots(env.DB),
       env.DB.prepare("SELECT id,name,starts_at,ends_at,CASE WHEN ends_at IS NOT NULL AND ends_at<? THEN 'completed' WHEN starts_at<=? THEN 'active' ELSE 'upcoming' END AS status FROM leaderboard_seasons ORDER BY starts_at DESC")
         .bind(Date.now(), Date.now()).all<{ id: string; name: string; starts_at: number; ends_at: number | null; status: string }>(),
       env.DB.prepare('SELECT MAX(updated_at) AS updated_at FROM leaderboard_entries')
         .first<{ updated_at: number | null }>(),
+      env.DB.prepare("SELECT updated_at FROM trivia_snapshots WHERE id='club'")
+        .first<{ updated_at: number }>(),
     ]);
 
     const activeKeys = new Set(snapshotData.snapshots.map(snapshot => snapshot.sessionKey));
@@ -191,7 +193,7 @@ export async function GET(request: Request) {
       seasons: seasons.results,
       processedCount: processed.length,
       totalCount: snapshotData.snapshots.length,
-      lastPublishedAt: lastPublished?.updated_at ?? null,
+      lastPublishedAt: triviaSnapshot?.updated_at ?? lastPublished?.updated_at ?? null,
     });
   } catch {
     return json({ error: 'Unable to load leaderboard management.' }, 503);
