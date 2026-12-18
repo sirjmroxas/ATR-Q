@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { migrateDemoNames, applyAction, demoSession, emptySession, type Action, type Session } from '../../../lib/engine';
 import {globalStandings, type StandingsCutoffs} from '../../../lib/global-standings';
 import {globalLeaderboards, type LeaderboardSessionSource} from '../../../lib/leaderboards';
+import {readLeaderboardEntries} from '../../../lib/leaderboard-storage';
 export const dynamic='force-dynamic';
 const json=(data:unknown,status=200)=>Response.json(JSON.parse(JSON.stringify(data,(key,value)=>key==='checkInKey'?undefined:value)),{status,headers:{'Cache-Control':'no-store'}});
 const digest=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -48,26 +49,6 @@ async function readIdentityMappings(db:D1Database):Promise<Record<string,Record<
  for(const row of rows.results)(mappings[row.session_id]??={})[row.guest_player_id]=row.member_id;
  return mappings;
 }
-async function readInstanceLeaderboards(db:D1Database){
- // All-time leaderboards only use completed sessions and archived completed sessions.
- // Excluding active sessions in SQL avoids transferring and parsing their growing live payloads.
- const group=await db.prepare("SELECT id,payload FROM sessions WHERE deleted_at IS NULL AND COALESCE(json_extract(payload,'$.sessionType'),'socialMix')!='competitive' AND (json_extract(payload,'$.endedAt') IS NOT NULL OR COALESCE(json_array_length(json_extract(payload,'$.globalArchives')),0)>0)").all<{id:string;payload:string}>();
- const sources=group.results.flatMap(item=>{
-  const state=JSON.parse(item.payload) as Session & {sessionType?:string};
-  return state.sessionType==='competitive'?[]:[{id:item.id,...state}];
- }) as LeaderboardSessionSource[];
- const roster=await db.prepare('SELECT id,name,display_name,photo FROM members').all<{id:string;name:string;display_name:string|null;photo:string|null}>();
- const names=Object.fromEntries(roster.results.map(member=>[member.id,member.display_name||member.name]));
- const photos=Object.fromEntries(roster.results.map(member=>[member.id,member.photo||null]));
- const boards=addLeaderboardPhotos(globalLeaderboards(sources,names,await readIdentityMappings(db)),photos);
- try{
-  await db.prepare('INSERT INTO trivia_snapshots (id,payload,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at')
-   .bind('club',JSON.stringify(boards.trivia),Date.now()).run();
- }catch{
-  // Keep all-time trivia optional until the trivia_snapshots migration is applied.
- }
- return boards;
-}
 async function readGlobalLeaderboards(db:D1Database,row:Row){
  await standingsRoot(db,row);
  const group=await db.prepare('SELECT id,payload FROM sessions WHERE owner=? AND deleted_at IS NULL').bind(row.owner).all<{id:string;payload:string}>();
@@ -88,7 +69,7 @@ export async function GET(request:Request){
    const rows=await env.DB.prepare("SELECT id,payload,created_at FROM sessions WHERE deleted_at IS NULL AND json_extract(payload,'$.endedAt') IS NULL ORDER BY created_at DESC LIMIT 50").all<{id:string;payload:string;created_at:number}>();
    return json({sessions:rows.results.map(row=>{const state=JSON.parse(row.payload) as Session & {sessionType?:string};return {id:row.id,title:state.title,club:state.club,sessionType:state.sessionType??'socialMix',createdAt:row.created_at};})});
   }
-  if(url.searchParams.get('standings')==='leaderboards'&&!id)return json({leaderboards:await readInstanceLeaderboards(env.DB)});
+  if(url.searchParams.get('standings')==='leaderboards'&&!id)return json({leaderboards:await readLeaderboardEntries(env.DB,url.searchParams.get('season'))});
   if(!id||!/^[a-f0-9-]{36}$/.test(id))return json({error:'Session not found.'},404);
   const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND deleted_at IS NULL').bind(id).first<Row>();
   if(!row)return json({error:'This session link is unavailable. Check the link with your organizer.'},404);
