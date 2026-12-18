@@ -33,13 +33,15 @@ async function authorize(request: Request, db: D1Database) {
 }
 
 async function readSnapshots(db: D1Database) {
-  const [sessionRows, mappingRows, ledgerRows] = await Promise.all([
+  const [sessionRows, mappingRows, ledgerRows, contributionRows] = await Promise.all([
     db.prepare("SELECT id,payload,revision,created_at FROM sessions WHERE deleted_at IS NULL AND COALESCE(json_extract(payload,'$.sessionType'),'socialMix')!='competitive' AND (json_extract(payload,'$.endedAt') IS NOT NULL OR COALESCE(json_array_length(json_extract(payload,'$.globalArchives')),0)>0)")
       .all<SessionRow>(),
     db.prepare('SELECT session_id,guest_player_id,member_id,created_at FROM player_identity_mappings WHERE undone_at IS NULL')
       .all<{ session_id: string; guest_player_id: string; member_id: string; created_at: number }>(),
     db.prepare('SELECT session_key,source_version,season_id,status,processed_at,error FROM leaderboard_processing')
       .all<{ session_key: string; source_version: string; season_id: string | null; status: string; processed_at: number | null; error: string | null }>(),
+    db.prepare('SELECT session_key,source_session_id,season_id,completed_at FROM session_leaderboard_contributions')
+      .all<{ session_key: string; source_session_id: string; season_id: string | null; completed_at: number }>(),
   ]);
 
   const latestMappingAt: Record<string, number> = {};
@@ -91,6 +93,7 @@ async function readSnapshots(db: D1Database) {
     snapshots: [...latestByKey.values()].sort((a, b) => a.completedAt - b.completedAt),
     mappings,
     ledger: new Map(ledgerRows.results.map(row => [row.session_key, row])),
+    contributions: new Map(contributionRows.results.map(row => [row.session_key, row])),
   };
 }
 
@@ -105,6 +108,7 @@ export async function GET(request: Request) {
         .all<{ id: string; name: string; starts_at: number; ends_at: number | null; status: string }>(),
     ]);
 
+    const activeKeys = new Set(snapshotData.snapshots.map(snapshot => snapshot.sessionKey));
     const pending = snapshotData.snapshots.flatMap(snapshot => {
       const processed = snapshotData.ledger.get(snapshot.sessionKey);
       const isProcessed = processed?.status === 'processed' && processed.source_version === snapshot.sourceVersion;
@@ -118,11 +122,27 @@ export async function GET(request: Request) {
         status: processed?.status ?? 'pending',
         error: processed?.error ?? null,
       }];
-    }).sort((a, b) => b.completedAt - a.completedAt);
+    }).concat([...snapshotData.contributions.entries()].flatMap(([sessionKey, contribution]) => activeKeys.has(sessionKey) ? [] : [{
+      sessionKey,
+      sourceSessionId: contribution.source_session_id,
+      title: 'Removed session (awaiting leaderboard cleanup)',
+      completedAt: contribution.completed_at,
+      sourceVersion: '',
+      seasonId: snapshotData.ledger.get(sessionKey)?.season_id ?? contribution.season_id,
+      status: 'removed',
+      error: null,
+    }])).sort((a, b) => b.completedAt - a.completedAt);
 
-    const processedCount = snapshotData.snapshots.length - pending.length;
+    const processed = snapshotData.snapshots.flatMap(snapshot => {
+      const ledger = snapshotData.ledger.get(snapshot.sessionKey);
+      return ledger?.status === 'processed' && ledger.source_version === snapshot.sourceVersion ? [{
+        sessionKey: snapshot.sessionKey, title: snapshot.title || 'Archived session', completedAt: snapshot.completedAt, seasonId: ledger.season_id ?? null,
+      }] : [];
+    });
+    const processedCount = processed.length;
     return json({
       pending,
+      processed,
       seasons: seasons.results,
       processedCount,
       totalCount: snapshotData.snapshots.length,
@@ -162,18 +182,37 @@ export async function POST(request: Request) {
       return json({ ok: true, season: { id, name, starts_at: body.startsAt, ends_at: body.endsAt ?? null, status: 'upcoming' } });
     }
 
+    if (body.action === 'assignSeason') {
+      const sessionKey = String((body as { sessionKey?: string }).sessionKey || '');
+      const seasonId = (body as { seasonId?: string | null }).seasonId ?? null;
+      if (!sessionKey) return json({ error: 'Choose a session.' }, 400);
+      if (seasonId && !(await db.prepare('SELECT id FROM leaderboard_seasons WHERE id=?').bind(seasonId).first())) {
+        return json({ error: 'The selected season does not exist.' }, 400);
+      }
+      const now = Date.now();
+      const existing = await db.prepare('SELECT session_key FROM session_leaderboard_contributions WHERE session_key=?').bind(sessionKey).first();
+      if (!existing) return json({ error: 'The processed session contribution was not found.' }, 404);
+      await db.batch([
+        db.prepare('UPDATE session_leaderboard_contributions SET season_id=?,updated_at=? WHERE session_key=?').bind(seasonId, now, sessionKey),
+        db.prepare('UPDATE leaderboard_processing SET season_id=?,updated_at=? WHERE session_key=?').bind(seasonId, now, sessionKey),
+      ]);
+      const published = await publishLeaderboardProjections(db);
+      return json({ ok: true, ...published });
+    }
+
     if (body.action !== 'process' && body.action !== 'rebuild') return json({ error: 'Unknown leaderboard action.' }, 400);
 
     const snapshotData = await readSnapshots(db);
     const selectedKeys = body.action === 'rebuild'
       ? snapshotData.snapshots.map(snapshot => snapshot.sessionKey)
       : [...new Set((body.sessionKeys ?? []).filter(key => typeof key === 'string'))];
-    if (!selectedKeys.length) return json({ ok: true, processed: 0, entries: 0, scopes: 0, message: 'There are no sessions to process.' });
+    if (!selectedKeys.length && body.action === 'process') return json({ ok: true, processed: 0, entries: 0, scopes: 0, message: 'There are no sessions to process.' });
 
     const byKey = new Map(snapshotData.snapshots.map(snapshot => [snapshot.sessionKey, snapshot]));
     const seasonIds = new Set((await db.prepare('SELECT id FROM leaderboard_seasons').all<{ id: string }>()).results.map(row => row.id));
     const now = Date.now();
     let processed = 0;
+    let removed = 0;
     const failures: { sessionKey: string; error: string }[] = [];
 
     if (body.action === 'rebuild') {
@@ -193,7 +232,15 @@ export async function POST(request: Request) {
     for (const sessionKey of selectedKeys) {
       const snapshot = byKey.get(sessionKey);
       if (!snapshot) {
-        failures.push({ sessionKey, error: 'The source session is no longer available.' });
+        if (body.action === 'process' && snapshotData.contributions.has(sessionKey)) {
+          await db.batch([
+            db.prepare('DELETE FROM session_leaderboard_contributions WHERE session_key=?').bind(sessionKey),
+            db.prepare('DELETE FROM leaderboard_processing WHERE session_key=?').bind(sessionKey),
+          ]);
+          removed++;
+        } else if (body.action === 'process') {
+          failures.push({ sessionKey, error: 'The source session is no longer available.' });
+        }
         continue;
       }
       const previous = snapshotData.ledger.get(sessionKey);
@@ -227,7 +274,7 @@ export async function POST(request: Request) {
     }
 
     const published = await publishLeaderboardProjections(db);
-    return json({ ok: true, processed, failures, ...published });
+    return json({ ok: true, processed, removed, failures, ...published });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : 'Unable to process leaderboard updates.';
     return json({ error: message }, 503);
