@@ -16,6 +16,7 @@ type PendingSession = {
 type Season = { id: string; name: string; starts_at: number; ends_at: number | null; status: string };
 type ManagementResponse = {
   pending?: PendingSession[];
+  processed?: { sessionKey: string; title: string; completedAt: number; seasonId: string | null }[];
   seasons?: Season[];
   processedCount?: number;
   totalCount?: number;
@@ -29,6 +30,8 @@ const dateTime = (timestamp: number) => new Date(timestamp).toLocaleString([], {
 
 export default function LeaderboardManagementPage() {
   const [pending, setPending] = useState<PendingSession[]>([]);
+  const [processedSessions, setProcessedSessions] = useState<{ sessionKey: string; title: string; completedAt: number; seasonId: string | null }[]>([]);
+  const [processedAssignments, setProcessedAssignments] = useState<Record<string, string>>({});
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({});
@@ -53,6 +56,9 @@ export default function LeaderboardManagementPage() {
     if (!response.ok) throw new Error(data.error || 'Unable to load leaderboard management.');
     const rows = data.pending || [];
     setPending(rows);
+    const processed = data.processed || [];
+    setProcessedSessions(processed);
+    setProcessedAssignments(Object.fromEntries(processed.map(row => [row.sessionKey, row.seasonId || ''])));
     setSeasons(data.seasons || []);
     setSelected(rows.map(row => row.sessionKey));
     setAssignments(Object.fromEntries(rows.map(row => [row.sessionKey, row.seasonId || ''])));
@@ -79,7 +85,7 @@ export default function LeaderboardManagementPage() {
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    const data = await response.json() as { error?: string; processed?: number; entries?: number; scopes?: number; failures?: { sessionKey: string; error: string }[] };
+    const data = await response.json() as { error?: string; processed?: number; removed?: number; entries?: number; scopes?: number; failures?: { sessionKey: string; error: string }[] };
     if (!response.ok) throw new Error(data.error || 'The leaderboard operation failed.');
     return data;
   }
@@ -98,12 +104,24 @@ export default function LeaderboardManagementPage() {
         seasonAssignments: assignments,
       });
       const failures = result.failures || [];
-      setNotice(`${result.processed || 0} sessions processed. ${result.entries || 0} leaderboard entries published across ${result.scopes || 0} scopes.${failures.length ? ` ${failures.length} failed and remain available for retry.` : ''}`);
+      setNotice(`${result.processed || 0} sessions processed, ${result.removed || 0} removed contributions cleared. ${result.entries || 0} leaderboard entries published across ${result.scopes || 0} scopes.${failures.length ? ` ${failures.length} failed and remain available for retry.` : ''}`);
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The leaderboard operation failed.');
     } finally {
       setProcessing(false);
+    }
+  }
+
+  async function assignSeason(sessionKey: string) {
+    setError('');
+    setNotice('');
+    try {
+      await post({ action: 'assignSeason', sessionKey, seasonId: processedAssignments[sessionKey] || null });
+      setNotice('Season assignment updated and leaderboards republished.');
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to update the season assignment.');
     }
   }
 
@@ -204,6 +222,29 @@ export default function LeaderboardManagementPage() {
               </button>
             </>
           ) : <div className="home-empty">Everything is up to date. No completed sessions are waiting to be processed.</div>}
+        </section>
+
+        <section className="home-panel" style={{ marginBottom: 18 }}>
+          <div className="home-panel-heading">
+            <div><span className="eyebrow">PUBLISHED DATA</span><h3>Processed sessions</h3></div>
+            <span className="home-kicker">{processedSessions.length} sessions</span>
+          </div>
+          {processedSessions.length ? <div className="home-session-list">
+            {processedSessions.map(row => (
+              <div className="home-session-entry" key={row.sessionKey} style={{ alignItems: 'center' }}>
+                <span style={{ padding: '12px 14px', minWidth: 0, flex: 1 }}>
+                  <strong>{row.title}</strong><small>{dateTime(row.completedAt)}</small>
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px' }}>
+                  <select value={processedAssignments[row.sessionKey] || ''} onChange={event => setProcessedAssignments(current => ({ ...current, [row.sessionKey]: event.target.value }))}>
+                    <option value="">All-time only</option>
+                    {seasons.map(season => <option key={season.id} value={season.id}>{season.name}</option>)}
+                  </select>
+                  <button type="button" className="secondary-button" disabled={processing || (processedAssignments[row.sessionKey] || '') === (row.seasonId || '')} onClick={() => void assignSeason(row.sessionKey)}>Save</button>
+                </div>
+              </div>
+            ))}
+          </div> : <div className="home-empty">No sessions have been published yet.</div>}
         </section>
 
         <section className="home-panel" style={{ marginBottom: 18 }}>
