@@ -85,13 +85,34 @@ export async function GET(req: Request) {
   try {
     if (!env.DB) return json({ error: 'Roster unavailable.' }, 503);
     if (!await isAdmin(req)) return json({ error: 'Organizer access required.' }, 401);
-    const checkin = new URL(req.url).searchParams.get('checkin') === '1';
+    const url = new URL(req.url);
+    const memberId = url.searchParams.get('id');
+    if (memberId) {
+      const member = await env.DB.prepare('SELECT * FROM members WHERE id=?').bind(memberId).first<M>();
+      if (!member) return json({ error: 'Member not found.' }, 404);
+      return json({ member: view(member) });
+    }
+
+    if (url.searchParams.get('checkin') === '1') {
+      const result = await env.DB.prepare(
+        'SELECT * FROM members WHERE show_on_checkin=1 ORDER BY name COLLATE NOCASE'
+      ).all<M>();
+      return json({ members: result.results.map(view) });
+    }
+
+    // The roster only displays names. Keep large base64 headshots out of this response.
     const result = await env.DB.prepare(
-      checkin
-        ? 'SELECT * FROM members WHERE show_on_checkin=1 ORDER BY name COLLATE NOCASE'
-        : 'SELECT * FROM members ORDER BY name COLLATE NOCASE'
-    ).all<M>();
-    return json({ members: result.results.map(view) });
+      'SELECT id,name,display_name,show_on_checkin,created_at FROM members ORDER BY name COLLATE NOCASE'
+    ).all<Pick<M, 'id' | 'name' | 'display_name' | 'show_on_checkin' | 'created_at'>>();
+    return json({
+      members: result.results.map(member => ({
+        id: member.id,
+        name: member.name,
+        displayName: member.display_name || '',
+        showOnCheckin: !!member.show_on_checkin,
+        createdAt: member.created_at,
+      })),
+    });
   } catch {
     return json({ error: 'Unable to load members.' }, 503);
   }

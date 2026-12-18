@@ -12,6 +12,8 @@ type Member = {
   pin: string;
 };
 
+type MemberSummary = Omit<Member, 'photo' | 'pin'>;
+
 type Modal = 'create' | 'edit' | 'share' | null;
 type SharedProfile = { id: string; pin: string };
 
@@ -19,7 +21,7 @@ const PAGE_SIZE = 24;
 
 export default function Members() {
   const [token, setToken] = useState('');
-  const [members, setMembers] = useState<Member[]>([]);
+  const [members, setMembers] = useState<MemberSummary[]>([]);
   const [modal, setModal] = useState<Modal>(null);
   const [editing, setEditing] = useState<Member | null>(null);
   const [shared, setShared] = useState<SharedProfile | null>(null);
@@ -67,14 +69,28 @@ export default function Members() {
     setModal('create');
   }
 
-  function openEdit(member: Member) {
-    setEditing(member);
-    setName(member.name);
-    setDisplayName(member.displayName);
-    setPhoto(member.photo || '');
-    setShowOnCheckin(member.showOnCheckin);
+  async function openEdit(member: MemberSummary) {
+    setBusy(true);
     setError('');
-    setModal('edit');
+    try {
+      const response = await fetch('/api/members?id=' + encodeURIComponent(member.id), {
+        headers: { Authorization: 'Bearer ' + token },
+        cache: 'no-store',
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || 'Unable to load member details.');
+      const details = data.member as Member;
+      setEditing(details);
+      setName(details.name);
+      setDisplayName(details.displayName);
+      setPhoto(details.photo || '');
+      setShowOnCheckin(details.showOnCheckin);
+      setModal('edit');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load member details.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   function closeModal() {
