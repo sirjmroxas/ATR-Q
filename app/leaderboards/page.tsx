@@ -17,6 +17,7 @@ type BoardData = {
   dynamicDuos: DuoRow[];
 };
 
+type Season = { id: string; name: string; starts_at: number; ends_at: number | null; status: string };
 type Board = 'classic' | 'winPercentage' | 'active' | 'duos';
 type ActivitySort = 'sessions' | 'games';
 
@@ -51,20 +52,27 @@ function Empty({ title, detail }: { title: string; detail: string }) {
 
 export default function LeaderboardsPage() {
   const [data, setData] = useState<BoardData | null>(null);
+  const [seasons, setSeasons] = useState<Season[]>([]);
+  const [seasonId, setSeasonId] = useState('');
   const [board, setBoard] = useState<Board>('classic');
   const [activitySort, setActivitySort] = useState<ActivitySort>('sessions');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState(false);
 
-  async function load() {
+  async function load(selectedSeason = seasonId) {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/session?standings=leaderboards', { cache: 'no-store' });
-      const result = await response.json();
+      const [response, seasonsResponse] = await Promise.all([
+        fetch('/api/session?standings=leaderboards' + (selectedSeason ? '&season=' + encodeURIComponent(selectedSeason) : ''), { cache: 'no-store' }),
+        fetch('/api/session?standings=leaderboards&seasons=1', { cache: 'no-store' }),
+      ]);
+      const [result, seasonResult] = await Promise.all([response.json(), seasonsResponse.json()]);
       if (!response.ok) throw new Error(result.error || 'Unable to load leaderboards.');
+      if (!seasonsResponse.ok) throw new Error(seasonResult.error || 'Unable to load seasons.');
       setData(result.leaderboards as BoardData);
+      setSeasons(seasonResult.seasons || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to load leaderboards.');
     } finally {
@@ -72,7 +80,7 @@ export default function LeaderboardsPage() {
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(seasonId); }, [seasonId]);
 
   const activity = activitySort === 'sessions' ? data?.mostActiveBySessions ?? [] : data?.mostActiveByGames ?? [];
   const heading = board === 'classic' ? 'Classic · Net Wins' : board === 'winPercentage' ? 'Win%' : board === 'active' ? 'Most Active' : 'Dynamic Duos';
@@ -101,10 +109,19 @@ export default function LeaderboardsPage() {
           <a className="home-back" href="/for-members"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Back to members</a>
           <span className="eyebrow">FOR MEMBERS</span>
           <h2><Trophy size={30} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 10 }} />Leaderboards</h2>
-          <p style={{ color: 'var(--muted, #64748b)', marginTop: 8 }}>All-time club rankings · Completed sessions only</p>
+          <p style={{ color: 'var(--muted, #64748b)', marginTop: 8 }}>{seasonId ? 'Season rankings · Completed sessions only' : 'All-time club rankings · Completed sessions only'}</p>
         </div>
 
         <section className="surface" style={{ maxWidth: 900, padding: 'clamp(18px, 4vw, 30px)' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 13, fontWeight: 700 }}>
+              Ranking period
+              <select value={seasonId} onChange={event => setSeasonId(event.target.value)} style={{ border: '1px solid var(--border, #d8deea)', borderRadius: 9, padding: '9px 12px', background: 'white', color: 'var(--text, #263449)' }}>
+                <option value="">All-time</option>
+                {seasons.map(season => <option key={season.id} value={season.id}>{season.name}</option>)}
+              </select>
+            </label>
+          </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
             <button type="button" style={buttonStyle(board === 'classic')} aria-pressed={board === 'classic'} onClick={() => toggleBoard('classic')}>Classic</button>
             <button type="button" style={buttonStyle(board === 'winPercentage')} aria-pressed={board === 'winPercentage'} onClick={() => toggleBoard('winPercentage')}>Win%</button>
