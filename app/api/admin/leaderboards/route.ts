@@ -44,10 +44,8 @@ async function readSnapshots(db: D1Database) {
       .all<{ session_key: string; source_session_id: string; season_id: string | null; completed_at: number }>(),
   ]);
 
-  const latestMappingAt: Record<string, number> = {};
   const mappings: Record<string, Record<string, string>> = {};
   for (const mapping of mappingRows.results) {
-    latestMappingAt[mapping.session_id] = Math.max(latestMappingAt[mapping.session_id] ?? 0, mapping.created_at);
     (mappings[mapping.session_id] ??= {})[mapping.guest_player_id] = mapping.member_id;
   }
 
@@ -55,8 +53,12 @@ async function readSnapshots(db: D1Database) {
   for (const row of sessionRows.results) {
     let state: Session & { sessionType?: string };
     try { state = JSON.parse(row.payload) as Session & { sessionType?: string }; } catch { continue; }
-    const sourceVersionFor = (identitySessionId: string) =>
-      `${row.revision}:${latestMappingAt[identitySessionId] ?? 0}`;
+    const sourceVersionFor = (identitySessionId: string) => {
+      const mappingSignature = Object.entries(mappings[identitySessionId] ?? {})
+        .sort(([first], [second]) => first.localeCompare(second))
+        .map(([guestId, memberId]) => guestId + '=' + memberId).join('|');
+      return `${row.revision}:${mappingSignature}`;
+    };
 
     for (const archive of state.globalArchives ?? []) {
       if (!archive.sessionKey || typeof archive.completedAt !== 'number' || !Array.isArray(archive.history)) continue;
@@ -171,6 +173,8 @@ export async function POST(request: Request) {
       name?: string;
       startsAt?: number;
       endsAt?: number | null;
+      sessionKey?: string;
+      seasonId?: string | null;
     };
 
     if (body.action === 'createSeason') {
@@ -183,8 +187,8 @@ export async function POST(request: Request) {
     }
 
     if (body.action === 'assignSeason') {
-      const sessionKey = String((body as { sessionKey?: string }).sessionKey || '');
-      const seasonId = (body as { seasonId?: string | null }).seasonId ?? null;
+      const sessionKey = String(body.sessionKey || '');
+      const seasonId = body.seasonId ?? null;
       if (!sessionKey) return json({ error: 'Choose a session.' }, 400);
       if (seasonId && !(await db.prepare('SELECT id FROM leaderboard_seasons WHERE id=?').bind(seasonId).first())) {
         return json({ error: 'The selected season does not exist.' }, 400);
