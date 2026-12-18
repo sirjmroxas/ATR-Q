@@ -89,6 +89,7 @@ export default function PastSessionsPage() {
       <main className="home-main" style={{ width: 'min(100%, 1080px)', justifyContent: 'flex-start' }}>
         <div className="home-subhead">
           <a className="home-back" href="/"><ArrowLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Organizer workspace</a>
+          <a className="home-back" href="/admin/leaderboards">Leaderboard management →</a>
           <span className="eyebrow">HISTORICAL SESSIONS</span>
           <h2>Past sessions</h2>
           <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.7, marginTop: 9 }}>Choose an ended session to review its matches, participation, and player mix. Deleted sessions are excluded from the archive and club statistics, but their records remain in the database.</p>
