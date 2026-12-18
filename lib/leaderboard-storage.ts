@@ -177,10 +177,10 @@ export async function publishLeaderboardProjections(db: D1Database) {
   return { entries: entries.length, scopes: scopes.length, updatedAt };
 }
 
-export async function readAllTimeLeaderboardEntries(db: D1Database) {
+export async function readLeaderboardEntries(db: D1Database, seasonId: string | null = null) {
   const rows = await db.prepare(
-    "SELECT leaderboard_type,stats_data FROM leaderboard_entries WHERE scope_type='all_time' AND season_id IS NULL ORDER BY rank IS NULL, rank, subject_key"
-  ).all<{ leaderboard_type: string; stats_data: string }>();
+    "SELECT leaderboard_type,stats_data FROM leaderboard_entries WHERE scope_type=? AND season_id IS ? ORDER BY rank IS NULL, rank, subject_key"
+  ).bind(seasonId ? 'season' : 'all_time', seasonId).all<{ leaderboard_type: string; stats_data: string }>();
   const grouped: Record<string, unknown[]> = {};
   for (const row of rows.results) {
     (grouped[row.leaderboard_type] ??= []).push(JSON.parse(row.stats_data));
