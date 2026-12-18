@@ -1,5 +1,5 @@
 import type { Session } from './engine';
-import { globalLeaderboards, type GlobalLeaderboards, type LeaderboardSessionSource } from './leaderboards';
+import { globalLeaderboards, type GlobalLeaderboards, type LeaderboardSessionSource } from './leaderboards.ts';
 
 type PlayerFact = Pick<Session['players'][number], 'id' | 'name' | 'status' | 'joinedAt'> & {
   memberId?: string;
