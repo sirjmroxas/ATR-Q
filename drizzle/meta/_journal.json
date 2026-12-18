@@ -2,11 +2,46 @@
   "version": "7",
   "dialect": "sqlite",
   "entries": [
-    { "idx": 0, "version": "6", "when": 1795189922412, "tag": "0000_remarkable_roxanne_simpson", "breakpoints": true },
-    { "idx": 1, "version": "6", "when": 1796208000000, "tag": "0002_player_identity_mappings", "breakpoints": true },
-    { "idx": 2, "version": "6", "when": 1796352000000, "tag": "0003_trivia_snapshots", "breakpoints": true },
-    { "idx": 3, "version": "6", "when": 1796688000000, "tag": "0004_competitive_sessions", "breakpoints": true },
-    { "idx": 4, "version": "6", "when": 1796688000001, "tag": "0005_soft_delete_sessions", "breakpoints": true },
-    { "idx": 5, "version": "6", "when": 1797613860000, "tag": "0006_leaderboard_architecture", "breakpoints": true }
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1795189922412,
+      "tag": "0000_remarkable_roxanne_simpson",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796208000000,
+      "tag": "0002_player_identity_mappings",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796352000000,
+      "tag": "0003_trivia_snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796688000000,
+      "tag": "0004_competitive_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796688000001,
+      "tag": "0005_soft_delete_sessions",
+      "breakpoints": true
+    }    ,{
+      "idx": 5,
+      "version": "6",
+      "when": 1797613860000,
+      "tag": "0006_leaderboard_architecture",
+      "breakpoints": true
+    }
   ]
 }
