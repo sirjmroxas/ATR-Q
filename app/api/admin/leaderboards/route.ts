@@ -157,7 +157,7 @@ export async function GET(request: Request) {
       return isProcessed ? [] : [{
         sessionKey: snapshot.sessionKey,
         sourceSessionId: snapshot.sourceSessionId,
-        title: snapshot.title || 'Archived session',
+        title: snapshot.title || 'Archived session · ' + new Date(snapshot.completedAt).toLocaleDateString(),
         completedAt: snapshot.completedAt,
         sourceVersion: snapshot.sourceVersion,
         seasonId: processed?.season_id ?? snapshotData.contributions.get(snapshot.sessionKey)?.season_id ?? null,
@@ -181,7 +181,7 @@ export async function GET(request: Request) {
       const ledger = snapshotData.ledger.get(snapshot.sessionKey);
       return ledger?.status === 'processed' && ledger.source_version === snapshot.sourceVersion ? [{
         sessionKey: snapshot.sessionKey,
-        title: snapshot.title || 'Archived session',
+        title: snapshot.title || 'Archived session · ' + new Date(snapshot.completedAt).toLocaleDateString(),
         completedAt: snapshot.completedAt,
         seasonId: ledger.season_id,
       }] : [];
