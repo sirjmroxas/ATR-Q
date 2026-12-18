@@ -69,7 +69,7 @@ export async function GET(request:Request){
    const rows=await env.DB.prepare("SELECT id,payload,created_at FROM sessions WHERE deleted_at IS NULL AND json_extract(payload,'$.endedAt') IS NULL ORDER BY created_at DESC LIMIT 50").all<{id:string;payload:string;created_at:number}>();
    return json({sessions:rows.results.map(row=>{const state=JSON.parse(row.payload) as Session & {sessionType?:string};return {id:row.id,title:state.title,club:state.club,sessionType:state.sessionType??'socialMix',createdAt:row.created_at};})});
   }
-  if(url.searchParams.get('standings')==='leaderboards'&&!id&&url.searchParams.get('seasons')==='1'){const seasons=await env.DB.prepare('SELECT id,name,starts_at,ends_at,status FROM leaderboard_seasons ORDER BY starts_at DESC').all();return json({seasons:seasons.results});}
+  if(url.searchParams.get('standings')==='leaderboards'&&!id&&url.searchParams.get('seasons')==='1'){const now=Date.now();const seasons=await env.DB.prepare("SELECT id,name,starts_at,ends_at,CASE WHEN ends_at IS NOT NULL AND ends_at<? THEN 'completed' WHEN starts_at<=? THEN 'active' ELSE 'upcoming' END AS status FROM leaderboard_seasons ORDER BY starts_at DESC").bind(now,now).all();return json({seasons:seasons.results});}
   if(url.searchParams.get('standings')==='leaderboards'&&!id)return json({leaderboards:await readLeaderboardEntries(env.DB,url.searchParams.get('season'))});
   if(!id||!/^[a-f0-9-]{36}$/.test(id))return json({error:'Session not found.'},404);
   const row=await env.DB.prepare('SELECT id,owner,payload,revision FROM sessions WHERE id=? AND deleted_at IS NULL').bind(id).first<Row>();
