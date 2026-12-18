@@ -52,6 +52,6 @@ CREATE TABLE `leaderboard_entries` (
   `updated_at` integer NOT NULL
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `leaderboard_entries_scope_subject_unique` ON `leaderboard_entries` (`scope_type`, `season_id`, `leaderboard_type`, `subject_key`);
+CREATE UNIQUE INDEX `leaderboard_entries_scope_subject_unique` ON `leaderboard_entries` (`scope_type`, COALESCE(`season_id`, ''), `leaderboard_type`, `subject_key`);
 --> statement-breakpoint
 CREATE INDEX `leaderboard_entries_scope_type_idx` ON `leaderboard_entries` (`scope_type`, `season_id`, `leaderboard_type`, `rank`);
